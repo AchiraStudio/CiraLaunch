@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.0
+
+**ChiraLauncher is now CiraLaunch.** This is the first public release since 0.1.7, so it also includes everything listed under 0.2.0.
+
+### Upgrading from ChiraLauncher
+- CiraLaunch installs as a new app, next to ChiraLauncher. On first launch it copies your existing library and settings. Once you've checked them, uninstall ChiraLauncher.
+- In-app updates are not switched on in this build. Download the next version from GitHub Releases.
+
+### New
+- Redesigned interface, with an auto-hiding floating navigation bar in place of the sidebar and a title bar that blends into the app.
+- Search (`Ctrl+K`) moved to the navigation bar.
+- Launch Xbox Series X|S games through `vodka.exe`, with global and per-game options.
+- Game details and artwork from Steam, Xbox, IGDB, RAWG and SteamGridDB (the last three need your own API keys).
+
+### Fixed
+- Adding a game failed silently on installs created since 0.1.3.
+
 ## 0.2.0
 
 **A ground-up rebuild of the interface, plus in-app updates.**

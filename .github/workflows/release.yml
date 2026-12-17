@@ -19,6 +19,9 @@ permissions:
 jobs:
   release-windows:
     runs-on: windows-latest
+    env:
+      # Without a signing key the installer is still released, just without in-app update files.
+      SIGNED: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -46,6 +49,6 @@ jobs:
           releaseBody: See CHANGELOG.md for what's new in this version.
           releaseDraft: false
           prerelease: false
-          # Produce the signed installer + latest.json that the in-app updater reads
-          includeUpdaterJson: true
-          args: --bundles nsis --config {\"bundle\":{\"createUpdaterArtifacts\":true}}
+          # When signed: also produce the .sig + latest.json that the in-app updater reads
+          includeUpdaterJson: ${{ env.SIGNED }}
+          args: --bundles nsis --config {\"bundle\":{\"createUpdaterArtifacts\":${{ env.SIGNED }}}}
