@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import type { AchievementPayload } from "./overlay-types";
+import { imageCacheService } from "../../services/ImageCacheService";
 
 const T_BUBBLE = 350;
 const T_EXPAND = 450;
@@ -39,6 +40,7 @@ function getRarity(achievement: AchievementPayload): Rarity {
 export default function AchievementToast({ achievement, onDone }: Props) {
     const [phase, setPhase] = useState<Phase>("bubble");
     const [iconLoaded, setIconLoaded] = useState(false);
+    const [iconFailed, setIconFailed] = useState(false);
 
     const barRef = useRef<HTMLDivElement>(null);
     const doneRef = useRef(onDone);
@@ -159,8 +161,8 @@ export default function AchievementToast({ achievement, onDone }: Props) {
                         opacity: (iconLoaded && isHold) ? 1 : 0,
                         transition: "transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s, opacity 0.3s ease 0.15s",
                     }}>
-                        {achievement.icon ? (
-                            <img src={achievement.icon} alt="" onLoad={() => setIconLoaded(true)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                        {achievement.icon && !iconFailed ? (
+                            <img src={imageCacheService.getAssetUrl(achievement.icon)} alt="" onLoad={() => setIconLoaded(true)} onError={() => setIconFailed(true)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                         ) : (
                             <span ref={(e) => { if (e) setIconLoaded(true); }}>🏆</span>
                         )}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4
+
+- Fixed: achievement pop-ups now show the icon for achievements stored on your PC.
+
 ## 0.2.3
 
 **Updating from 0.2.2:** download and run this installer once. Later versions install themselves.
