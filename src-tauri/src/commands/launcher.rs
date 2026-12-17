@@ -60,6 +60,10 @@ fn launch_elevated(exe_path: &str, working_dir: &str, args: &str) -> Result<u32,
     let res = unsafe { ShellExecuteExW(&mut info) };
     if res == 0 {
         let err = unsafe { GetLastError() };
+        // 1223 = ERROR_CANCELLED: the permission prompt was declined or timed out
+        if err == 1223 {
+            return Err("This game needs administrator permission, and it was not granted.".to_string());
+        }
         return Err(format!("ShellExecuteEx failed with error code: {}", err));
     }
 
@@ -283,7 +287,51 @@ pub async fn launch_game(
     launch_game_internal(id, &state, &app).await
 }
 
+/// Every launch request (UI, tray, shortcut, deep link) goes through here. A game that is
+/// already running or starting is left alone.
 pub async fn launch_game_internal(
+    id: String,
+    state: &AppState,
+    app: &AppHandle,
+) -> Result<(), String> {
+    {
+        let mut launching = state.launching.lock().unwrap_or_else(|p| p.into_inner());
+        let running = state.running_games.lock().unwrap_or_else(|p| p.into_inner());
+        if running.contains_key(&id) || !launching.insert(id.clone()) {
+            log::info!("Ignoring launch request: {} is already running or starting", id);
+            return Ok(());
+        }
+    }
+    let result = launch_unguarded(id.clone(), state, app).await;
+    state.launching.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
+    result
+}
+
+#[derive(Serialize)]
+pub struct RunningGameInfo {
+    pub game_id: String,
+    pub source: &'static str,
+    pub start_time: u64,
+}
+
+/// Lets a window that opened after a game started (e.g. launched from a shortcut) show it.
+#[tauri::command]
+pub fn get_running_games(state: State<'_, AppState>) -> Vec<RunningGameInfo> {
+    let running = state.running_games.lock().unwrap_or_else(|p| p.into_inner());
+    running
+        .values()
+        .map(|g| RunningGameInfo {
+            game_id: g.game_id.clone(),
+            source: match g.launched_by {
+                LaunchSource::Launcher => "Launcher",
+                LaunchSource::AutoAttach => "AutoAttach",
+            },
+            start_time: g.start_time,
+        })
+        .collect()
+}
+
+async fn launch_unguarded(
     id: String,
     state: &AppState,
     app: &AppHandle,
@@ -403,7 +451,13 @@ pub async fn launch_game_internal(
     }
 
     // ── 2. MAIN GAME EXECUTION ──
-    let clean_exe_path = game.exe_path.trim().trim_matches('"').trim().to_string();
+    let mut clean_exe_path = game.exe_path.trim().trim_matches('"').trim().to_string();
+    if exec_method == "unreal_engine" && !crate::commands::scanner::is_shipping_exe(Path::new(&clean_exe_path)) {
+        let root = game.install_dir.clone().unwrap_or_default();
+        if let Some(shipping) = crate::commands::scanner::find_shipping_exe(Path::new(&root)) {
+            clean_exe_path = shipping.to_string_lossy().to_string();
+        }
+    }
     let exe_path = Path::new(&clean_exe_path);
     let launch_args = game.launch_args.clone().unwrap_or_default();
 
@@ -430,209 +484,6 @@ pub async fn launch_game_internal(
         working_dir,
         launch_args
     );
-
-    if exec_method == "vodka" {
-        if !exe_path.exists() {
-            return Err(format!("Xbox Series game executable not found: {}", clean_exe_path));
-        }
-
-        let vodka_raw = game
-            .launcher_path
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .unwrap_or(settings.vodka_exe_path.trim())
-            .trim_matches('"')
-            .to_string();
-
-        if vodka_raw.is_empty() {
-            return Err(
-                "VODKA executable (vodka.exe) is not configured. Set its path in Settings → General or in this game's Launch tab."
-                    .to_string(),
-            );
-        }
-        let vodka_path = Path::new(&vodka_raw);
-        if !vodka_path.exists() {
-            return Err(format!("VODKA executable not found: {}", vodka_raw));
-        }
-        let vodka_dir = vodka_path
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_else(|| PathBuf::from("."));
-
-        // Start from global VODKA defaults, then apply any per-game overrides stored in launch_args.
-        let mut console = if settings.vodka_console.trim().is_empty() {
-            "series-s".to_string()
-        } else {
-            settings.vodka_console.trim().to_string()
-        };
-        let mut prepare_mode = settings.vodka_prepare_mode.trim().to_string();
-        let mut resolution = settings.vodka_resolution.trim().to_string();
-        let mut frame_rate = settings.vodka_frame_rate;
-        let mut ultrawide = settings.vodka_ultrawide;
-        let mut extra_args: Vec<String> = Vec::new();
-
-        let tokens: Vec<&str> = launch_args.split_whitespace().collect();
-        let mut idx = 0;
-        while idx < tokens.len() {
-            match tokens[idx] {
-                "--console" if idx + 1 < tokens.len() => {
-                    console = tokens[idx + 1].to_string();
-                    idx += 2;
-                }
-                "--prepare-mode" if idx + 1 < tokens.len() => {
-                    prepare_mode = tokens[idx + 1].to_string();
-                    idx += 2;
-                }
-                "--resolution" | "--res" if idx + 1 < tokens.len() => {
-                    resolution = tokens[idx + 1].to_string();
-                    ultrawide = false;
-                    idx += 2;
-                }
-                "--fps" | "--frame-rate" if idx + 1 < tokens.len() => {
-                    if let Ok(v) = tokens[idx + 1].parse::<u32>() {
-                        frame_rate = v;
-                    }
-                    idx += 2;
-                }
-                "--ultrawide" => {
-                    ultrawide = true;
-                    idx += 1;
-                }
-                "--no-ultrawide" => {
-                    ultrawide = false;
-                    idx += 1;
-                }
-                other => {
-                    extra_args.push(other.to_string());
-                    idx += 1;
-                }
-            }
-        }
-
-        let mut cmd = Command::new(vodka_path);
-        cmd.current_dir(&vodka_dir);
-        cmd.arg("run")
-            .arg(&clean_exe_path)
-            .arg("--execute")
-            .arg("--console")
-            .arg(&console);
-        if !prepare_mode.is_empty() && prepare_mode != "default" {
-            cmd.arg("--prepare-mode").arg(&prepare_mode);
-        }
-        for arg in &extra_args {
-            cmd.arg(arg);
-        }
-
-        // Auto-detect installed VODKA/LARP runtime folders beside vodka.exe
-        let dlss_dir = vodka_dir.join("dlss");
-        if dlss_dir.exists() {
-            cmd.env("LARP_DLSS_PATH", &dlss_dir);
-        }
-        let streamline_dir = vodka_dir.join("streamline");
-        if streamline_dir.exists() {
-            cmd.env("LARP_STREAMLINE_DIR", &streamline_dir);
-        }
-        let mfg_dll = vodka_dir.join("mfg").join("MFGUnlocker.dll");
-        if mfg_dll.exists() {
-            cmd.env("LARP_MFG_UNLOCKER", &mfg_dll);
-        }
-        let fsr_dir = vodka_dir.join("fsr");
-        if fsr_dir.exists() {
-            cmd.env("LARP_FSR_PATH", &fsr_dir);
-        }
-
-        // Match saves & shader cache with vodka-launcher.exe config if not explicitly overridden
-        let detected = crate::settings::commands::read_vodka_launcher_config();
-        let data_dir = if !settings.vodka_data_dir.trim().is_empty() {
-            Some(settings.vodka_data_dir.trim().to_string())
-        } else {
-            detected.data_dir
-        };
-        let cache_dir = if !settings.vodka_cache_dir.trim().is_empty() {
-            Some(settings.vodka_cache_dir.trim().to_string())
-        } else {
-            detected.cache_dir
-        };
-        if let Some(d) = data_dir {
-            cmd.env("LARP_DATA_DIR", d);
-        }
-        if let Some(c) = cache_dir {
-            cmd.env("LARP_CACHE_DIR", c);
-        }
-
-        // Display & frame rate overrides
-        if ultrawide {
-            cmd.env_remove("LARP_RESOLUTION");
-            cmd.env("LARP_ULTRAWIDE", "1");
-        } else if !resolution.is_empty() {
-            cmd.env("LARP_RESOLUTION", &resolution);
-        }
-        if frame_rate > 0 {
-            cmd.env("LARP_FRAME_RATE", frame_rate.to_string());
-        }
-
-        #[cfg(target_os = "windows")]
-        cmd.creation_flags(0x00000008);
-
-        log::info!(
-            "Launching '{}' via VODKA: '{}' run '{}' --execute --console {} (prepare={})",
-            game.title,
-            vodka_raw,
-            clean_exe_path,
-            console,
-            prepare_mode
-        );
-
-        let child = cmd
-            .spawn()
-            .map_err(|e| format!("Failed to spawn vodka.exe: {}", e))?;
-        let pid = child.id();
-
-        let mut sys = sysinfo::System::new();
-        sys.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[sysinfo::Pid::from_u32(
-            pid,
-        )]));
-        let start_time = crate::process::identity::get_process_start_time(pid, &sys).unwrap_or(0);
-
-        let stop_flag = show_overlay_and_start_watcher(
-            &app,
-            &id,
-            &game.title,
-            game.cover_path.as_ref(),
-            &working_dir,
-            game.steam_app_id,
-            false,
-            &app.state::<AppState>(),
-        );
-
-        {
-            let mut running = state.running_games.lock().unwrap_or_else(|p| p.into_inner());
-            running.insert(
-                id.clone(),
-                ProcessIdentity {
-                    pid,
-                    exe_path: vodka_raw.to_lowercase(),
-                    install_dir: vodka_dir.to_string_lossy().to_string(),
-                    start_time,
-                    game_id: id.clone(),
-                    game_title: game.title.clone(),
-                    launched_by: LaunchSource::Launcher,
-                    elevated: false,
-                    elevated_stop_flag: stop_flag,
-                    achievement_watcher_stop_flag: None,
-                },
-            );
-        }
-
-        app.emit(
-            "game-started",
-            json!({ "game_id": id, "source": "Launcher", "pid": pid, "elevated": false }),
-        )
-        .ok();
-        log::info!("VODKA game '{}' launched successfully (PID {})", game.title, pid);
-        return Ok(());
-    }
 
     if exec_method == "official_steam" {
         let app_id = game.steam_app_id.unwrap_or(0);
@@ -697,12 +548,6 @@ pub async fn launch_game_internal(
                 }
             }
         };
-
-        // ── 3. UNREAL ENGINE BYPASS ──
-        if exec_method == "unreal_engine" {
-            log::info!("Unreal Engine mode: Bootstrap spawned (PID {}). Exiting early to let AutoAttach catch Win64-Shipping.exe.", pid);
-            return Ok(());
-        }
 
         // ── 5. STANDARD TRACKING ──
         let mut sys = sysinfo::System::new();

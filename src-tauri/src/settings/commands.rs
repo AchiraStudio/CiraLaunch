@@ -67,36 +67,3 @@ pub struct DetectedVodkaPaths {
     pub config_found: bool,
 }
 
-/// Reads `%APPDATA%\app.skuza.vodka\launcher-config.json` (if present) so users
-/// bypassing `vodka-launcher.exe` inherit the exact same save and shader cache folders.
-pub fn read_vodka_launcher_config() -> DetectedVodkaPaths {
-    let config_path = std::env::var_os("APPDATA")
-        .map(std::path::PathBuf::from)
-        .map(|d| d.join("app.skuza.vodka").join("launcher-config.json"));
-
-    let Some(path) = config_path else {
-        return DetectedVodkaPaths { data_dir: None, cache_dir: None, config_found: false };
-    };
-    let Ok(raw) = std::fs::read_to_string(&path) else {
-        return DetectedVodkaPaths { data_dir: None, cache_dir: None, config_found: false };
-    };
-    let Ok(json) = serde_json::from_str::<serde_json::Value>(&raw) else {
-        return DetectedVodkaPaths { data_dir: None, cache_dir: None, config_found: true };
-    };
-    let pick = |keys: &[&str]| -> Option<String> {
-        keys.iter()
-            .find_map(|k| json.get(*k).and_then(|v| v.as_str()))
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-    };
-    DetectedVodkaPaths {
-        data_dir: pick(&["dataDir", "data_dir"]),
-        cache_dir: pick(&["cacheDir", "cache_dir"]),
-        config_found: true,
-    }
-}
-
-#[tauri::command]
-pub async fn detect_vodka_config() -> Result<DetectedVodkaPaths, String> {
-    Ok(read_vodka_launcher_config())
-}

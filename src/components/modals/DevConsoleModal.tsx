@@ -54,7 +54,7 @@ export function DevConsoleModal() {
                             </div>
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <h2 className="text-sm font-bold tracking-wider uppercase text-white">Developer Console</h2>
+                                    <h2 className="text-sm font-bold text-white">Developer Console</h2>
                                     <span className="editorial-badge border-accent/30 text-accent">LIVE INTERCEPTOR</span>
                                 </div>
                                 <p className="text-[10px] text-white/40">Toggle anytime with Ctrl+Shift+D or `</p>
@@ -100,7 +100,7 @@ export function DevConsoleModal() {
                                     key={tab}
                                     onClick={() => setFilter(tab)}
                                     className={cn(
-                                        "px-2.5 py-1 rounded-md transition-all uppercase tracking-wider text-[11px] font-semibold",
+                                        "px-2.5 py-1 rounded-md transition-all text-[11px] font-semibold",
                                         filter === tab
                                             ? "bg-accent text-white shadow-md"
                                             : "bg-white/[0.03] text-white/50 hover:text-white hover:bg-white/10"
@@ -149,7 +149,7 @@ export function DevConsoleModal() {
                                         <div className="flex items-center gap-2 shrink-0">
                                             <span className="text-white/40 text-[10px]">{log.timestamp}</span>
                                             <span className={cn(
-                                                "px-1.5 py-0.5 rounded text-[9px] font-bold uppercase",
+                                                "px-1.5 py-0.5 rounded text-[9px] font-bold",
                                                 log.source === "Backend" ? "bg-purple-500/20 text-purple-300 border border-purple-500/30" : "bg-blue-500/20 text-blue-300 border border-blue-500/30"
                                             )}>
                                                 {log.source}

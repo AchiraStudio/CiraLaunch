@@ -38,7 +38,7 @@ export function TitleBar() {
                 />
                 <span
                     data-tauri-drag-region
-                    className="pointer-events-none font-display text-[12px] font-bold uppercase tracking-[0.24em] text-fg/85 drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]"
+                    className="pointer-events-none font-display text-[12px] font-bold text-fg/85 drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]"
                 >
                     CiraLaunch
                 </span>

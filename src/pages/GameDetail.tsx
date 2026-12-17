@@ -13,7 +13,7 @@ import { useGameExtras } from "../hooks/useGameExtras";
 import { useElapsed } from "../hooks/useElapsed";
 import { useLocalImage } from "../hooks/useLocalImage";
 import { splitFocal } from "../hooks/useGames";
-import { smartAudio } from "../services/SmartAudio";
+import { gameTracks, music } from "../services/music";
 import { formatBytes, formatDate, formatElapsed, formatPlaytime, timeAgo } from "../lib/format";
 import { Cover } from "../components/game/Cover";
 import { AchievementGrid } from "../components/game/AchievementGrid";
@@ -28,7 +28,7 @@ function TelemetryCell({ icon, label, value, sub, extra }: {
 }) {
     return (
         <div className="px-5 py-4">
-            <div className="flex items-center gap-1.5 font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-fg-mute">
+            <div className="flex items-center gap-1.5 font-display text-[11px] font-semibold text-fg-mute">
                 {icon}
                 {label}
             </div>
@@ -43,7 +43,7 @@ function DetailRow({ label, value, mono }: { label: string; value: React.ReactNo
     if (value === null || value === undefined || value === "") return null;
     return (
         <div className="flex gap-4 py-2.5 text-[13px]">
-            <dt className="w-40 shrink-0 font-display text-[12px] font-semibold uppercase tracking-[0.1em] text-fg-mute">{label}</dt>
+            <dt className="w-40 shrink-0 font-display text-[12px] font-semibold text-fg-mute">{label}</dt>
             <dd className={cn("min-w-0 break-all text-fg-soft", mono && "font-mono text-xs")}>{value}</dd>
         </div>
     );
@@ -65,13 +65,13 @@ export default function GameDetail() {
 
     const { achievements, achievementsLoading, details, reviews } = useGameExtras(game, !!running);
 
-    // Per-game background music while you're looking at the game (global playlist resumes when you leave).
-    const bgmKey = game ? (game.custom_bgm_paths?.length ? game.custom_bgm_paths : game.custom_bgm_path ? [game.custom_bgm_path] : []).join("|") : "";
+    // While this page is open the music stays on this game's soundtrack, if it has one.
+    const trackCount = gameTracks(game).length;
     useEffect(() => {
-        if (!game) return;
-        const paths = bgmKey ? bgmKey.split("|") : [];
-        void smartAudio.playGameBGM(game.id, paths);
-    }, [game?.id, bgmKey]); // eslint-disable-line react-hooks/exhaustive-deps
+        if (!game?.id || !trackCount) return;
+        music.hold(game.id);
+        return () => music.hold(null);
+    }, [game?.id, trackCount]);
 
     useEffect(() => { setTab("overview"); scrollRef.current?.scrollTo({ top: 0 }); }, [id]);
 
@@ -125,7 +125,7 @@ export default function GameDetail() {
                         {logoSrc && !logoFailed ? (
                             <img src={logoSrc} alt={game.title} onError={() => setLogoFailed(true)} className="max-h-[94px] max-w-[min(440px,100%)] object-contain object-left drop-shadow-[0_4px_18px_rgb(0_0_0/0.75)]" />
                         ) : (
-                            <h1 className="hud-title text-balance text-[38px] leading-[1.06] tracking-[0.06em] drop-shadow-[0_2px_14px_rgb(0_0_0/0.65)]">{game.title}</h1>
+                            <h1 className="hud-title text-balance text-[38px] leading-[1.06] drop-shadow-[0_2px_14px_rgb(0_0_0/0.65)]">{game.title}</h1>
                         )}
                         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-fg-soft">
                             {game.developer && <span className="inline-flex items-center gap-1.5"><User2 size={13} className="text-fg-mute" />{game.developer}</span>}
@@ -134,7 +134,6 @@ export default function GameDetail() {
                         </div>
                         <div className="mt-3 flex flex-wrap gap-1.5">
                             {genres.map((g) => <Badge key={g}>{g}</Badge>)}
-                            {game.execution_method === "vodka" && <Badge tone="ok" icon={<Gamepad2 size={10} />}>VODKA · Xbox Series</Badge>}
                             {game.metacritic_score && <Badge tone="warn" icon={<Star size={10} />}>Score {game.metacritic_score}</Badge>}
                             {game.steam_app_id && <Badge tone="accent" icon={<Hash size={10} />} title="Steam App ID">{game.steam_app_id}</Badge>}
                             {game.crack_type && game.crack_type !== "unknown" && <Badge tone="warn" icon={<ShieldAlert size={10} />} title="Detected emulator">{game.crack_type}</Badge>}
@@ -173,7 +172,7 @@ export default function GameDetail() {
 
                 {/* Unified hairline-divided telemetry bar */}
                 <div className="surface mt-7 grid grid-cols-2 divide-y divide-line lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-                    <TelemetryCell icon={<Clock size={12} />} label="Playtime" value={formatPlaytime(game.playtime_seconds)} sub={game.session_count ? `${game.session_count} sessions` : "No sessions yet"} />
+                    <TelemetryCell icon={<Clock size={12} />} label="Playtime" value={formatPlaytime(game.playtime_seconds)} sub={game.session_count ? `${game.session_count} ${game.session_count === 1 ? "session" : "sessions"}` : "No sessions yet"} />
                     <TelemetryCell icon={<CalendarDays size={12} />} label="Last played" value={timeAgo(game.last_played)} sub={game.first_played ? `First played ${formatDate(game.first_played)}` : undefined} />
                     <button
                         type="button"

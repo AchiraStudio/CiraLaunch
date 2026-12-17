@@ -109,7 +109,6 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
         if (updates.accent_color) applyAccent(updates.accent_color);
         if (updates.steam_bg_pref) localStorage.setItem("steam_bg_pref", updates.steam_bg_pref);
         smartAudio.applySettings(next as unknown as Record<string, unknown>);
-        void smartAudio.updateLiveVolume();
 
         return new Promise<void>((resolve, reject) => {
             waiters.push({ resolve, reject });

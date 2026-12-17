@@ -1,20 +1,34 @@
 # Changelog
 
-## 0.3.0
+## 0.2.2
 
-**ChiraLauncher is now CiraLaunch.** This is the first public release since 0.1.7, so it also includes everything listed under 0.2.0.
+**ChiraLauncher is now CiraLaunch.** This is the first public release since 0.1.7.1, so it also includes everything listed under 0.2.0.
 
 ### Upgrading from ChiraLauncher
 - CiraLaunch installs as a new app, next to ChiraLauncher. On first launch it copies your existing library and settings. Once you've checked them, uninstall ChiraLauncher.
 - In-app updates are not switched on in this build. Download the next version from GitHub Releases.
 
 ### New
-- Redesigned interface, with an auto-hiding floating navigation bar in place of the sidebar and a title bar that blends into the app.
-- Search (`Ctrl+K`) moved to the navigation bar.
-- Launch Xbox Series X|S games through `vodka.exe`, with global and per-game options.
-- Game details and artwork from Steam, Xbox, IGDB, RAWG and SteamGridDB (the last three need your own API keys).
+- **Now playing island.** A small pill at the top of the window shows the current song with its cover. Hover it for artist, album, seeking, shuffle and volume.
+- **Smart music.** With shuffle on, launcher songs and your games' soundtracks take turns, and Home highlights the game whose song is playing.
+- **Custom shortcut icons.** Use any image for a game's shortcuts; it is converted to .ico for you.
+- **Better detection** of Unreal Engine games (including the WinGDK shipping exe), Microsoft Store titles, RUNE and other emulator files.
+- Redesigned interface with an auto-hiding navigation bar, search (`Ctrl+K`), and new entrance animations.
+- Game details and artwork from Steam, Xbox, IGDB, RAWG and SteamGridDB (the last three need your own API keys). Games without a Steam App ID are matched by name.
+- Plainer wording and normal sentence-case text throughout.
 
 ### Fixed
+- The right-click menu and the three-dots button did nothing.
+- Session counts stayed at zero, and playtime was lost if you quit while a game was running.
+- "Sync metadata" reported success without downloading anything.
+- Button sounds failed to play on game pages.
+- The folder scanner listed installers as games.
+- Declining the administrator prompt now gives a clear message.
+- Artwork was missing for newer Steam games.
+- The tray menu and achievement overlay couldn't receive events.
+- A desktop shortcut could start a game more than once.
+- Creating shortcuts could overwrite a shortcut made by a game's installer.
+- Unrelated programs with the same file name could be counted as a game.
 - Adding a game failed silently on installs created since 0.1.3.
 
 ## 0.2.0

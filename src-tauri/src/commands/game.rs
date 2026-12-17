@@ -29,24 +29,18 @@ pub async fn add_game(state: State<'_, AppState>, game: NewGame) -> Result<(), S
         .map_err(|e| e.to_string())?;
 
 
-    // Restore the found playtime into the database
+    // Restore the found history into the database
     if let Some(saved) = saved_stats {
         state
             .db_tx
-            .send(DbWrite::Game(GameDbWrite::UpdatePlaytime {
-                game_id: game_id.clone(),
-                delta_seconds: saved.total_playtime_secs,
+            .send(DbWrite::Game(GameDbWrite::RestoreStats {
+                game_id,
+                playtime_seconds: saved.total_playtime_secs,
+                session_count: saved.session_count,
+                first_played: saved.first_played.map(|t| t.to_rfc3339()),
+                last_played: saved.last_played.map(|t| t.to_rfc3339()),
             }))
             .ok();
-        if let Some(last) = saved.last_played {
-            state
-                .db_tx
-                .send(DbWrite::Game(GameDbWrite::SetLastPlayed {
-                    game_id: game_id.clone(),
-                    timestamp: last.to_rfc3339(),
-                }))
-                .ok();
-        }
     }
 
     Ok(())
@@ -107,10 +101,28 @@ pub async fn update_game(
     state: State<'_, AppState>,
     game: crate::db::queries::Game,
 ) -> Result<(), String> {
+    // Shortcuts carry the title, so a rename has to rewrite them.
+    let renamed = crate::db::queries::get_game_by_id(&state.read_pool, &game.id)
+        .ok()
+        .flatten()
+        .is_some_and(|old| old.title != game.title);
+    let shortcut_info = renamed.then(|| crate::os_integration::OsIntegrationInfo {
+        game_id: game.id.clone(),
+        title: game.title.clone(),
+        exe_path: game.exe_path.clone(),
+        install_dir: game.install_dir.clone().unwrap_or_default(),
+        size_kb: 0,
+    });
+
     state
         .db_tx
         .send(DbWrite::Game(GameDbWrite::UpdateGame { game }))
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+
+    if let Some(info) = shortcut_info {
+        tauri::async_runtime::spawn_blocking(move || crate::os_integration::refresh_shortcuts(&info));
+    }
+    Ok(())
 }
 
 #[tauri::command]

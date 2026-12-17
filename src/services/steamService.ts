@@ -2,6 +2,7 @@ import { call } from "../lib/tauri";
 
 export interface SteamAppDetails {
     name: string;
+    about_the_game?: string;
     detailed_description: string;
     short_description: string;
     header_image: string;
@@ -94,22 +95,19 @@ export function parseSteamDate(steamDateStr: string | undefined): string {
     return isNaN(d.getTime()) ? "" : d.toISOString().split("T")[0];
 }
 
-/** Artwork URLs Steam serves for any app id, plus the user's hero/store background preference. */
-export function steamArtwork(appId: string | number, headerImage?: string) {
-    const base = `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}`;
+/** Cover, background and logo for an app id, honouring the hero/store background preference. */
+export async function steamArtwork(appId: string | number, headerImage?: string) {
+    const art = await cached(`art:${appId}`, () =>
+        call<{ cover: string; background: string; logo: string }>("fetch_steam_artwork", { appId: Number(appId) }));
     const pref = localStorage.getItem("steam_bg_pref") || "hero";
-    return {
-        cover: `${base}/library_600x900.jpg`,
-        background: pref === "hero" || !headerImage ? `${base}/library_hero.jpg` : headerImage,
-        logo: `${base}/logo_2x.png`,
-    };
+    return { ...art, background: pref === "hero" || !headerImage ? art.background : headerImage };
 }
 
 /** Maps Steam's details onto our editable game fields. */
 export function steamToFields(data: SteamAppDetails) {
     return {
         title: data.name,
-        description: data.detailed_description || data.short_description || "",
+        description: data.about_the_game || data.detailed_description || data.short_description || "",
         developer: data.developers?.[0] ?? "",
         publisher: data.publishers?.[0] ?? "",
         releaseDate: parseSteamDate(data.release_date?.date),

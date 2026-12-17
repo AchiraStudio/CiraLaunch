@@ -6,6 +6,7 @@ import { useUiStore } from "../../store/uiStore";
 import { useGameStore } from "../../store/gameStore";
 import { call, errMsg, on } from "../../lib/tauri";
 import { fetchSteamMetadata, steamArtwork, steamToFields } from "../../services/steamService";
+import { findSteamAppId } from "../../services/metadataService";
 import { dirname } from "../../lib/utils";
 import type { NewGame } from "../../types/game";
 import { Modal } from "../ui/Modal";
@@ -21,16 +22,18 @@ const IMPORT_CONCURRENCY = 3; // modest: each import hits Steam + downloads 3 im
 
 async function toNewGame(g: Scanned): Promise<NewGame> {
     const dir = g.install_dir || dirname(g.executable_path);
+    const found = g.crack_type !== "anadius" && g.app_id ? parseInt(g.app_id, 10) || null : null;
+    const steamId = found ?? (await findSteamAppId(g.guessed_title));
     const base: NewGame = {
         id: crypto.randomUUID(), title: g.guessed_title, executable_path: g.executable_path, source: "scanner",
         added_at: new Date().toISOString(), is_favorite: false, run_as_admin: false, install_dir: dir,
-        crack_type: g.crack_type, app_id: g.app_id || null, steam_app_id: g.app_id ? parseInt(g.app_id, 10) || null : null,
+        crack_type: g.crack_type, app_id: steamId ? String(steamId) : null, steam_app_id: steamId,
         custom_bgm_paths: [],
     };
-    if (!g.app_id) return base;
+    if (!steamId) return base;
     try {
-        const data = await fetchSteamMetadata(g.app_id);
-        const f = steamToFields(data), art = steamArtwork(g.app_id, data.header_image);
+        const data = await fetchSteamMetadata(String(steamId));
+        const f = steamToFields(data), art = await steamArtwork(steamId, data.header_image);
         const dl = (url: string, type: string) => call<string>("download_url_to_cache", { url, imageType: type }).catch(() => null);
         const [cover, bg, logo] = await Promise.all([dl(art.cover, "cover"), dl(art.background, "background"), dl(art.logo, "logo")]);
         return {

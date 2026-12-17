@@ -30,8 +30,8 @@ function RunningPill({ startTime }: { startTime: number }) {
 }
 
 /**
- * Tactical poster tile inspired by Halo Infinite's Armor Kit grid:
- * razor-sharp 2px frame, high-contrast white hover focus border, and a 2px bottom status/accent bar.
+ * Poster tile:
+ * 2px frame, white hover border, and a 2px bottom status/accent bar.
  */
 export const GameCard = memo(function GameCard({
     game, onOpen, onPlay, onContext, draggable, onDragStart, onDragOver, onDrop, dragging,
@@ -40,7 +40,7 @@ export const GameCard = memo(function GameCard({
     const busy = useProcessStore((s) => s.launching[game.id] || s.stopping[game.id]);
     const pct = game.achievements_total ? Math.round(((game.achievements_unlocked ?? 0) / game.achievements_total) * 100) : null;
 
-    // Bottom 2px status/rarity strip color (Halo Armor Kit signature)
+    // Bottom 2px status/rarity strip color
     const stripColor = running
         ? "bg-ok"
         : pct === 100
@@ -108,7 +108,7 @@ export const GameCard = memo(function GameCard({
             </div>
 
             <div className="mt-2 px-0.5">
-                <div className="truncate font-display text-[14px] font-semibold tracking-[0.04em] text-fg transition-colors group-hover:text-white" title={game.title}>
+                <div className="truncate font-display text-[14px] font-semibold text-fg transition-colors group-hover:text-white" title={game.title}>
                     {game.title}
                 </div>
                 <div className="mt-0.5 flex items-center gap-2 font-mono text-[11px] tabular-nums text-fg-mute">
@@ -153,7 +153,7 @@ export const GameRow = memo(function GameRow({
             </div>
             <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                    <span className="truncate font-display text-[15px] font-semibold tracking-[0.04em] text-fg">{game.title}</span>
+                    <span className="truncate font-display text-[15px] font-semibold text-fg">{game.title}</span>
                     {game.is_favorite && <Heart size={12} className="shrink-0 text-rose-400" fill="currentColor" />}
                     {running && <RunningPill startTime={running.startTime} />}
                 </div>

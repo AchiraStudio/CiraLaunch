@@ -34,13 +34,13 @@ export function FirstLaunchModal() {
                     <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-[2px] border border-line-strong bg-white/[0.04]">
                         <img src="/cl_logo.png" alt="CiraLaunch" className="h-8 w-8 object-contain" />
                     </div>
-                    <h1 className="hud-title text-2xl tracking-[0.12em]">Welcome to CiraLaunch</h1>
-                    <p className="mt-2 text-sm italic text-fg-mute">Everything stays local on your machine. Set your callsign to continue.</p>
+                    <h1 className="hud-title text-2xl">Welcome to CiraLaunch</h1>
+                    <p className="mt-2 text-sm italic text-fg-mute">Everything stays local on your machine. Choose a display name to get started.</p>
                 </div>
                 <Field label="Display name">
-                    <TextInput data-autofocus autoFocus icon={<User size={15} />} value={name} onChange={(e) => setName(e.target.value)} maxLength={32} placeholder="Enter your callsign" />
+                    <TextInput data-autofocus autoFocus icon={<User size={15} />} value={name} onChange={(e) => setName(e.target.value)} maxLength={32} placeholder="Your name" />
                 </Field>
-                <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} disabled={!name.trim()}>Initialize launcher</Button>
+                <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} disabled={!name.trim()}>Get started</Button>
             </form>
         </div>
     );

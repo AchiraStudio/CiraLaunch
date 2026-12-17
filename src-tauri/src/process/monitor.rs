@@ -143,70 +143,26 @@ pub fn start(
             }
 
             for identity in stopped_identities {
-                let now = chrono::Utc::now().timestamp() as u64;
-                let delta = if identity.start_time > 0 && now >= identity.start_time {
-                    now - identity.start_time
-                } else {
-                    0
-                };
-
-                let now_str = chrono::Utc::now().to_rfc3339();
+                let session = Session::finish(&identity);
 
                 db_tx
-                    .send(DbWrite::Game(crate::state::GameDbWrite::UpdatePlaytime {
+                    .send(DbWrite::Game(crate::state::GameDbWrite::RecordSession {
                         game_id: identity.game_id.clone(),
-                        delta_seconds: delta,
+                        seconds: session.seconds,
+                        started_at: session.started_at.to_rfc3339(),
+                        ended_at: session.ended_at.to_rfc3339(),
                     }))
                     .ok();
 
-                db_tx
-                    .send(DbWrite::Game(crate::state::GameDbWrite::SetLastPlayed {
-                        game_id: identity.game_id.clone(),
-                        timestamp: chrono::Utc::now().to_rfc3339(),
-                    }))
-                    .ok();
-
-                {
-                    use crate::stats::{load_game_stats, save_game_stats, GameStats};
-                    use chrono::Utc;
-
-                    let mut stats =
-                        load_game_stats(&identity.game_id).unwrap_or_else(|| GameStats {
-                            game_id: identity.game_id.clone(),
-                            first_played: Some(Utc::now()),
-                            stats_version: 2,
-                            ..Default::default()
-                        });
-
-                    if let Ok(Some(game)) =
-                        crate::db::queries::get_game_by_id(&read_pool, &identity.game_id)
-                    {
-                        stats.app_id = game.steam_app_id.map(|id| id.to_string());
-                        stats.game_title = game.title.clone();
-                    } else {
-                        stats.game_title = identity.game_title.clone();
-                    }
-
-                    stats.total_playtime_secs += delta;
-                    stats.session_count += 1;
-                    stats.last_played = Some(Utc::now());
-
-                    if let Err(e) = save_game_stats(&stats) {
-                        log::error!(
-                            "[Stats] Failed to save stats for {}: {}",
-                            identity.game_id,
-                            e
-                        );
-                    }
-                }
+                save_session_stats(&identity, &session, &read_pool);
 
                 app.emit(
                     "game-stopped",
                     json!({
                         "game_id": identity.game_id,
                         "game_title": identity.game_title,
-                        "elapsed_seconds": delta,
-                        "last_played": now_str,
+                        "elapsed_seconds": session.seconds,
+                        "last_played": session.ended_at.to_rfc3339(),
                     }),
                 )
                 .ok();
@@ -251,7 +207,7 @@ pub fn start(
                     }
                 }
 
-                if matched_game_id.is_none() {
+                if matched_game_id.is_none() && process.exe().is_none() {
                     let proc_name = process.name().to_string_lossy().to_lowercase();
                     for (mapped_path, id) in &exe_map {
                         let mapped_file_name = std::path::Path::new(mapped_path)
@@ -287,7 +243,16 @@ pub fn start(
 
                     if do_attach {
                         let attached_pid = pid.as_u32();
-                        let start_time = get_process_start_time(attached_pid, &sys).unwrap_or(0);
+                        let recorded_until = crate::db::queries::get_game_by_id(&read_pool, &game_id)
+                            .ok()
+                            .flatten()
+                            .and_then(|g| g.last_played)
+                            .and_then(|t| chrono::DateTime::parse_from_rfc3339(&t).ok())
+                            .map(|t| t.timestamp() as u64)
+                            .unwrap_or(0);
+                        let start_time = get_process_start_time(attached_pid, &sys)
+                            .map(|t| t.max(recorded_until))
+                            .unwrap_or(0);
 
                         let identity = ProcessIdentity {
                             pid: attached_pid,
@@ -325,6 +290,105 @@ pub fn start(
             }
         }
     });
+}
+
+struct Session {
+    seconds: u64,
+    started_at: chrono::DateTime<chrono::Utc>,
+    ended_at: chrono::DateTime<chrono::Utc>,
+}
+
+impl Session {
+    fn finish(identity: &ProcessIdentity) -> Self {
+        let ended_at = chrono::Utc::now();
+        let now = ended_at.timestamp() as u64;
+        let seconds = if identity.start_time > 0 {
+            now.saturating_sub(identity.start_time)
+        } else {
+            0
+        };
+        let started_at = ended_at - chrono::Duration::seconds(seconds as i64);
+        Session { seconds, started_at, ended_at }
+    }
+}
+
+/// The JSON copy outside the database, used to restore history when a game is re-added.
+fn save_session_stats(
+    identity: &ProcessIdentity,
+    session: &Session,
+    read_pool: &Pool<SqliteConnectionManager>,
+) {
+    use crate::stats::{load_game_stats, save_game_stats, GameStats};
+
+    let game = crate::db::queries::get_game_by_id(read_pool, &identity.game_id).ok().flatten();
+    let mut stats = load_game_stats(&identity.game_id).unwrap_or_else(|| GameStats {
+        game_id: identity.game_id.clone(),
+        // A game that already has history in the database keeps it in the backup too.
+        total_playtime_secs: game.as_ref().map(|g| g.playtime_seconds).unwrap_or(0),
+        stats_version: 2,
+        ..Default::default()
+    });
+
+    match &game {
+        Some(g) => {
+            stats.app_id = g.steam_app_id.map(|id| id.to_string());
+            stats.game_title = g.title.clone();
+        }
+        None => stats.game_title = identity.game_title.clone(),
+    }
+
+    stats.total_playtime_secs += session.seconds;
+    stats.session_count += 1;
+    stats.first_played = stats.first_played.or(Some(session.started_at));
+    stats.last_played = Some(session.ended_at);
+
+    if let Err(e) = save_game_stats(&stats) {
+        log::error!("[Stats] Failed to save stats for {}: {}", identity.game_id, e);
+    }
+}
+
+/// Saves the sessions of games that are still running when CiraLaunch quits.
+/// Writes straight to the database because the app is about to exit.
+pub fn flush_running_sessions(app: &tauri::AppHandle) {
+    use tauri::Manager;
+
+    let Some(state) = app.try_state::<crate::state::AppState>() else {
+        return;
+    };
+    let identities: Vec<ProcessIdentity> = {
+        let mut running = state.running_games.lock().unwrap_or_else(|p| p.into_inner());
+        running.drain().map(|(_, v)| v).collect()
+    };
+    if identities.is_empty() {
+        return;
+    }
+    // The read pool is read-only, and the queued writer may not run again before exit.
+    let conn = match app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())
+        .and_then(|dir| rusqlite::Connection::open(dir.join("data.db")).map_err(|e| e.to_string()))
+    {
+        Ok(conn) => conn,
+        Err(e) => {
+            log::error!("[Monitor] Couldn't open the database to save sessions: {}", e);
+            return;
+        }
+    };
+    let _ = conn.busy_timeout(std::time::Duration::from_secs(5));
+    for identity in &identities {
+        let session = Session::finish(identity);
+        save_session_stats(identity, &session, &state.read_pool);
+        if let Err(e) = crate::db::queries::record_session_conn(
+            &conn,
+            &identity.game_id,
+            session.seconds,
+            &session.started_at.to_rfc3339(),
+            &session.ended_at.to_rfc3339(),
+        ) {
+            log::error!("[Monitor] Couldn't save the running session: {}", e);
+        }
+    }
 }
 
 fn start_achievement_watcher_for_game(

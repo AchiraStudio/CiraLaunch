@@ -1,6 +1,6 @@
 # Builds a signed Windows installer and publishes it (plus the updater manifest latest.json) to a GitHub Release.
 #
-#   git tag v0.2.0 && git push origin v0.2.0
+#   git tag v0.2.2 && git push origin v0.2.2
 #
 # One-time setup (see README > "Releasing updates"):
 #   1. npm run updater:keygen                      (writes the public key into tauri.conf.json, commit that)
@@ -38,6 +38,17 @@ jobs:
 
       - run: npm ci
 
+      - name: Read release notes from CHANGELOG.md
+        id: notes
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          {
+            echo "body<<NOTES"
+            awk -v v="## $version" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md
+            echo "NOTES"
+          } >> "$GITHUB_OUTPUT"
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -46,9 +57,9 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: CiraLaunch ${{ github.ref_name }}
-          releaseBody: See CHANGELOG.md for what's new in this version.
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
           # When signed: also produce the .sig + latest.json that the in-app updater reads
           includeUpdaterJson: ${{ env.SIGNED }}
-          args: --bundles nsis --config {\"bundle\":{\"createUpdaterArtifacts\":${{ env.SIGNED }}}}
+          args: ${{ env.SIGNED == 'true' && '--bundles nsis --config src-tauri/tauri.updater.conf.json' || '--bundles nsis' }}

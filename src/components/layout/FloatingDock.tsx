@@ -57,7 +57,7 @@ const NowPlayingPill = memo(function NowPlayingPill() {
                 <div className="hidden min-w-0 max-w-[130px] leading-tight md:block">
                     <div className="flex items-center gap-1.5">
                         <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-ok" />
-                        <span className="truncate font-display text-[12px] font-semibold uppercase tracking-[0.06em] text-fg">
+                        <span className="truncate font-display text-[12px] font-semibold text-fg">
                             {game.title}
                         </span>
                     </div>
@@ -169,7 +169,7 @@ export function FloatingDock() {
         };
     }, [clearHideTimer, scheduleHide]);
 
-    // ── Sliding Halo-style active indicator across primary nav items ──
+    // ── Sliding active indicator across primary nav items ──
     const navRef = useRef<HTMLDivElement>(null);
     const itemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
     const [indicator, setIndicator] = useState<{ left: number; width: number; ready: boolean }>({
@@ -258,7 +258,7 @@ export function FloatingDock() {
                             : "pointer-events-none translate-y-[calc(100%+26px)] scale-[0.96] opacity-0 duration-220 ease-[var(--ease-out)]",
                     )}
                 >
-                    {/* Primary route tabs with smooth sliding Halo inverted selection slab */}
+                    {/* Primary route tabs with a sliding selection */}
                     <nav ref={navRef} aria-label="Main navigation" className="relative flex items-center gap-1">
                         {indicator.ready && (
                             <span
@@ -283,7 +283,7 @@ export function FloatingDock() {
                                     to={item.to}
                                     end={item.end}
                                     className={cn(
-                                        "relative z-10 flex h-9 items-center gap-2 rounded-[2px] px-3.5 font-display text-[13px] font-semibold uppercase tracking-[0.13em]",
+                                        "relative z-10 flex h-9 items-center gap-2 rounded-[2px] px-3.5 font-display text-[13px] font-semibold",
                                         "transition-[color,background-color,transform] duration-150 active:scale-[0.97]",
                                         isActive
                                             ? "text-select-fg"
@@ -328,7 +328,7 @@ export function FloatingDock() {
                             <button
                                 onClick={() => setUpdateDialogOpen(true)}
                                 aria-label="Update available"
-                                className="relative flex h-9 items-center gap-1.5 rounded-[2px] border border-accent/45 bg-accent/14 px-2.5 font-display text-[12px] font-semibold uppercase tracking-[0.1em] text-accent transition-[background-color,transform] duration-150 hover:bg-accent/24 active:scale-[0.97]"
+                                className="relative flex h-9 items-center gap-1.5 rounded-[2px] border border-accent/45 bg-accent/14 px-2.5 font-display text-[12px] font-semibold text-accent transition-[background-color,transform] duration-150 hover:bg-accent/24 active:scale-[0.97]"
                             >
                                 <ArrowUpCircle size={15} />
                                 <span className="hidden lg:inline">Update</span>
@@ -353,7 +353,7 @@ export function FloatingDock() {
                             <button
                                 onClick={() => setAddGameOpen(true)}
                                 aria-label="Add game"
-                                className="flex h-9 items-center gap-1.5 rounded-[2px] border border-accent/50 bg-accent/15 px-3 font-display text-[13px] font-semibold uppercase tracking-[0.12em] text-accent transition-[background-color,color,border-color,transform] duration-150 hover:border-accent hover:bg-accent hover:text-accent-fg active:scale-[0.97]"
+                                className="flex h-9 items-center gap-1.5 rounded-[2px] border border-accent/50 bg-accent/15 px-3 font-display text-[13px] font-semibold text-accent transition-[background-color,color,border-color,transform] duration-150 hover:border-accent hover:bg-accent hover:text-accent-fg active:scale-[0.97]"
                             >
                                 <Plus size={15} strokeWidth={2.2} />
                                 <span className="hidden md:inline">Add</span>

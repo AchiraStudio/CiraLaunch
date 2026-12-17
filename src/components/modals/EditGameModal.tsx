@@ -14,6 +14,8 @@ import { dirname } from "../../lib/utils";
 import { fetchSteamAchievementPercentages } from "../../services/steamService";
 import { fetchSteamGridDbArtwork, type UniversalMetadataItem } from "../../services/metadataService";
 import { smartAudio } from "../../services/SmartAudio";
+import { music } from "../../services/music";
+import { ShortcutIconField } from "../game/ShortcutIconField";
 import { useLocalImage } from "../../hooks/useLocalImage";
 import type { Game } from "../../types/game";
 import { ExecutionMethodSettings } from "../game/ExecutionMethodSettings";
@@ -62,7 +64,7 @@ function ImageField({ label, value, onChange, aspect, hint, children }: { label:
                 {src ? <img src={src} alt="" className="h-full w-full object-cover" onError={(e) => (e.currentTarget.style.display = "none")} /> : <ImageIcon size={20} />}
             </div>
             <div className="min-w-0 flex-1 space-y-2">
-                <div className="flex items-center justify-between"><span className="font-display text-[12px] font-semibold uppercase tracking-[0.1em] text-fg-soft">{label}</span>{children}</div>
+                <div className="flex items-center justify-between"><span className="font-display text-[12px] font-semibold text-fg-soft">{label}</span>{children}</div>
                 <div className="flex gap-2">
                     <TextInput mono value={value} onChange={(e) => onChange(e.target.value)} placeholder="File path or https:// URL" />
                     <Button variant="secondary" icon={<FolderOpen size={15} />} onClick={() => void browse()} aria-label={`Browse ${label}`} />
@@ -251,7 +253,7 @@ export function EditGameModal() {
                             key={t.id}
                             onClick={() => setTab(t.id)}
                             className={cn(
-                                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[2px] px-3 font-display text-[12px] font-semibold uppercase tracking-[0.11em] transition-colors",
+                                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[2px] px-3 font-display text-[12px] font-semibold transition-colors",
                                 tab === t.id ? "bg-select-bg text-select-fg" : "text-fg-mute hover:bg-white/[0.06] hover:text-fg-soft",
                             )}
                         >
@@ -266,7 +268,7 @@ export function EditGameModal() {
                     pickedMeta ? (
                         <div className="space-y-4">
                             <div>
-                                <h3 className="hud-title text-sm tracking-[0.1em]">Import from {pickedMeta.provider.toUpperCase()}</h3>
+                                <h3 className="hud-title text-sm">Import from {pickedMeta.provider.toUpperCase()}</h3>
                                 <p className="mt-0.5 text-[13px] text-fg-mute">Choose what to copy from “{pickedMeta.title}”. Nothing is saved until you press Save changes.</p>
                             </div>
                             <div className="grid gap-2">
@@ -313,8 +315,6 @@ export function EditGameModal() {
                             setExecutionMethod={(v) => up("method", v)}
                             launcherPath={f.launcherPath}
                             setLauncherPath={(v) => up("launcherPath", v)}
-                            launchArgs={f.launchArgs}
-                            setLaunchArgs={(v) => up("launchArgs", v)}
                         />
                     )}
 
@@ -330,14 +330,17 @@ export function EditGameModal() {
                             <select value={f.focal} onChange={(e) => up("focal", e.target.value)} aria-label="Focal point" className="!h-7 !py-0 !text-xs">{FOCALS.map((x) => <option key={x} value={x}>Focus: {x.replace("-", " ")}</option>)}</select>
                         </ImageField>
                         <ImageField label="Logo" aspect="h-16 w-36" value={f.logo} onChange={(v) => up("logo", v)} hint="Transparent PNG shown over the background." />
+                        <div className="border-t border-line pt-5">
+                            <ShortcutIconField gameId={game.id} />
+                        </div>
                         <div className="space-y-2 border-t border-line pt-5">
-                            <div className="flex items-center justify-between"><span className="font-display text-[12px] font-semibold uppercase tracking-[0.1em] text-fg-soft">Game music</span>
-                                {f.bgm.length > 0 && <Button size="sm" variant="ghost" icon={<Play size={13} fill="currentColor" />} onClick={() => void smartAudio.playGameBGM(game.id, f.bgm)}>Preview</Button>}</div>
-                            <TrackList paths={f.bgm} onChange={(p) => up("bgm", p)} emptyHint="Plays while you view this game"
+                            <div className="flex items-center justify-between"><span className="font-display text-[12px] font-semibold text-fg-soft">Game music</span>
+                                {f.bgm.length > 0 && <Button size="sm" variant="ghost" icon={<Play size={13} fill="currentColor" />} onClick={() => music.preview(game.id, f.bgm)}>Preview</Button>}</div>
+                            <TrackList paths={f.bgm} onChange={(p) => up("bgm", p)} emptyHint="No music yet. These tracks play for this game."
                                 onAdd={async () => { const r = await pickFile({ multiple: true, filters: AUDIO }); if (r) up("bgm", [...f.bgm, ...(Array.isArray(r) ? r : [r])]); }} />
                         </div>
                         <div className="space-y-2 border-t border-line pt-5">
-                            <span className="font-display text-[12px] font-semibold uppercase tracking-[0.1em] text-fg-soft">Achievement sound</span>
+                            <span className="font-display text-[12px] font-semibold text-fg-soft">Achievement sound</span>
                             <div className="flex gap-2">
                                 <TextInput mono value={f.achSound} onChange={(e) => up("achSound", e.target.value)} placeholder="Overrides the default unlock sound" />
                                 {f.achSound && <Button variant="secondary" icon={<Play size={14} fill="currentColor" />} onClick={() => void smartAudio.playAchievement(f.achSound)} aria-label="Preview" />}

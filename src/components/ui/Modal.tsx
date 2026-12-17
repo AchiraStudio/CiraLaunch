@@ -99,7 +99,7 @@ export function Modal({
                             <div className="grid h-9 w-9 shrink-0 place-items-center rounded-[2px] border border-accent/30 bg-accent/12 text-accent">{icon}</div>
                         )}
                         <div className="min-w-0 flex-1">
-                            <h2 className="hud-title truncate text-[16px] leading-tight tracking-[0.1em]">{title}</h2>
+                            <h2 className="hud-title truncate text-[16px] leading-tight">{title}</h2>
                             {subtitle && <p className="mt-0.5 truncate text-xs text-fg-mute">{subtitle}</p>}
                         </div>
                         {actions}

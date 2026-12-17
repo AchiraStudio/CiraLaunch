@@ -24,6 +24,9 @@ const IGNORE_DIRS: &[&str] = &[
     "vcredist",
     "_commonredist",
     "commonredist",
+    "_redist",
+    "redist",
+    "installers",
 ];
 
 const IGNORE_FILES: &[&str] = &[
@@ -41,6 +44,9 @@ const IGNORE_FILES: &[&str] = &[
     "report",
     "redist",
     "prereq",
+    "gamelaunchhelper",
+    "easyanticheat",
+    "eosbootstrapper",
 ];
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -167,6 +173,7 @@ pub fn detect_crack(dir: &Path) -> (CrackType, String, Option<PathBuf>) {
 }
 
 pub fn find_deep_crack(root: &Path) -> Option<(CrackType, String, PathBuf)> {
+    let mut official = None;
     for entry in WalkDir::new(root).max_depth(10).into_iter().filter_map(|e| e.ok()) {
         let path = entry.path();
         if !path.is_file() { continue; }
@@ -175,7 +182,7 @@ pub fn find_deep_crack(root: &Path) -> Option<(CrackType, String, PathBuf)> {
         let is_custom_dll = name.ends_with(".dll") && (name.contains("rune") || name.contains("goldberg") || name.contains("voices38") || name.contains("codex"));
         
         // Trigger analysis if we see a signature file of ANY known crack, or steam_api
-        if name == "steam_api64.dll" || name == "steam_api.dll" || name == "steam_emu.ini" || name == "anadius.cfg" || name.ends_with(".cdx") || name.ends_with(".v38") || is_custom_dll {
+        if name == "steam_api64.dll" || name == "steam_api.dll" || name == "steam_emu.ini" || name == "anadius.cfg" || name == "ms_emu.json" || name.ends_with(".cdx") || name.ends_with(".v38") || is_custom_dll {
             let parent = path.parent().unwrap_or(path);
             
             if is_custom_dll {
@@ -233,14 +240,20 @@ pub fn find_deep_crack(root: &Path) -> Option<(CrackType, String, PathBuf)> {
                 return Some((CrackType::Goldberg, id, parent.to_path_buf()));
             }
             
+            // Microsoft Store / Game Pass emulator. RUNE ships its DLL next to this file.
+            if name == "ms_emu.json" {
+                let kind = if parent.join("RUNE.dll").exists() { CrackType::Rune } else { CrackType::Unknown };
+                return Some((kind, read_app_id_in_dir(parent).unwrap_or_default(), parent.to_path_buf()));
+            }
+
             // If it's just the steam_api DLLs with no crack config files, assume Official.
-            if name == "steam_api64.dll" || name == "steam_api.dll" {
+            if (name == "steam_api64.dll" || name == "steam_api.dll") && official.is_none() {
                 let id = read_app_id_in_dir(parent).unwrap_or_default();
-                return Some((CrackType::Official, id, parent.to_path_buf()));
+                official = Some((CrackType::Official, id, parent.to_path_buf()));
             }
         }
     }
-    None
+    official
 }
 
 /// Walk UP from the exe to find the real game root (the folder containing
@@ -248,9 +261,13 @@ pub fn find_deep_crack(root: &Path) -> Option<(CrackType, String, PathBuf)> {
 pub fn infer_install_dir(exe_path: &Path) -> PathBuf {
     let immediate = exe_path.parent().unwrap_or(exe_path);
 
+    if let Some(root) = unreal_root(exe_path).or_else(|| gdk_root(exe_path)) {
+        return root;
+    }
+
     const BIN_DIRS: &[&str] = &[
         "bin", "binaries", "win64", "win32", "x64", "x86",
-        "game", "shipping", "retail", "engine",
+        "game", "shipping", "retail", "engine", "wingdk",
     ];
 
     let mut current = immediate;
@@ -286,6 +303,219 @@ pub fn infer_install_dir(exe_path: &Path) -> PathBuf {
     immediate.to_path_buf()
 }
 
+// ── Unreal Engine & Microsoft Store layouts ──────────────────────────────────
+
+fn name_is(path: &Path, name: &str) -> bool {
+    path.file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(name))
+}
+
+/// Unreal games live in `<root>/<Project>/Binaries/<Platform>/`, next to `<root>/Engine`.
+fn unreal_root(exe_path: &Path) -> Option<PathBuf> {
+    let binaries = exe_path.ancestors().skip(1).find(|a| name_is(a, "binaries"))?;
+    let project = binaries.parent()?;
+    let root = project.parent()?;
+    (name_is(project, "engine") || root.join("Engine").is_dir()).then(|| root.to_path_buf())
+}
+
+/// Microsoft Store (GDK) games have their config at the install root.
+fn gdk_root(exe_path: &Path) -> Option<PathBuf> {
+    exe_path
+        .ancestors()
+        .skip(1)
+        .take(5)
+        .find(|a| a.join("MicrosoftGame.config").is_file())
+        .map(Path::to_path_buf)
+}
+
+pub fn is_shipping_exe(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|n| n.to_string_lossy().to_lowercase().ends_with("-shipping.exe"))
+}
+
+/// The real game behind an Unreal starter exe: `<Project>/Binaries/*/*-Shipping.exe`.
+pub fn find_shipping_exe(root: &Path) -> Option<PathBuf> {
+    let subdirs = |dir: PathBuf| {
+        fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .collect::<Vec<_>>()
+    };
+    let mut found: Vec<PathBuf> = subdirs(root.to_path_buf())
+        .into_iter()
+        .filter(|project| project.is_dir() && !name_is(project, "engine"))
+        .flat_map(|project| subdirs(project.join("Binaries")))
+        .flat_map(subdirs)
+        .filter(|p| p.is_file() && is_shipping_exe(p))
+        .collect();
+    found.sort();
+    found.into_iter().next()
+}
+
+/// Text of a config file, honouring a UTF-8 or UTF-16 byte order mark.
+fn read_text(path: &Path) -> Option<String> {
+    let meta = fs::metadata(path).ok()?;
+    if !meta.is_file() || meta.len() > 2 * 1024 * 1024 {
+        return None;
+    }
+    let bytes = fs::read(path).ok()?;
+    Some(encoding_rs::UTF_8.decode(&bytes).0.into_owned())
+}
+
+/// 480 is Spacewar, the placeholder that online fixes report instead of the real game.
+fn valid_app_id(value: &str) -> Option<String> {
+    let value = value.trim().trim_matches(|c| c == '"' || c == '\'').trim();
+    (value.len() >= 2 && value.chars().all(|c| c.is_ascii_digit()) && value != "480" && value.parse::<u32>().is_ok_and(|n| n > 0))
+        .then(|| value.to_string())
+}
+
+fn json_app_id(value: &serde_json::Value) -> Option<String> {
+    match value {
+        serde_json::Value::Object(map) => map
+            .iter()
+            .find_map(|(k, v)| {
+                let key = k.to_lowercase().replace('_', "");
+                if key == "appid" || key == "steamappid" {
+                    let text = v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string());
+                    valid_app_id(&text)
+                } else {
+                    None
+                }
+            })
+            .or_else(|| map.values().find_map(json_app_id)),
+        serde_json::Value::Array(items) => items.iter().find_map(json_app_id),
+        _ => None,
+    }
+}
+
+/// Looks through the odd ini / cfg / txt / json files emulators leave behind for a Steam App ID.
+pub fn app_id_from_configs(dir: &Path) -> Option<String> {
+    let mut files: Vec<PathBuf> = [dir.to_path_buf(), dir.join("steam_settings")]
+        .iter()
+        .filter_map(|d| fs::read_dir(d).ok())
+        .flat_map(|entries| entries.flatten().map(|e| e.path()))
+        .collect();
+    files.sort();
+
+    let mut fallback = None;
+    for path in files {
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+        if !matches!(ext.as_str(), "ini" | "cfg" | "txt" | "json") {
+            continue;
+        }
+        let name = path.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+        let Some(text) = read_text(&path) else { continue };
+
+        if name == "steam_appid.txt" || name == "appid.txt" {
+            if let Some(id) = valid_app_id(&text) {
+                return Some(id);
+            }
+        }
+        if ext == "json" {
+            if let Some(id) = serde_json::from_str(&text).ok().as_ref().and_then(json_app_id) {
+                fallback.get_or_insert(id);
+            }
+            continue;
+        }
+        for line in text.lines() {
+            let line = line.trim();
+            if line.starts_with(['#', ';']) || line.starts_with("//") {
+                continue;
+            }
+            let Some((key, value)) = line.split_once('=') else { continue };
+            let key = key.trim().to_lowercase().replace(['_', ' '], "");
+            // TENOKE's ini calls it just "id"
+            let is_id = key == "appid" || key == "steamappid" || (key == "id" && name.contains("tenoke"));
+            let value = value.split(['#', ';']).next().unwrap_or("");
+            if key == "realappid" {
+                if let Some(id) = valid_app_id(value) {
+                    return Some(id);
+                }
+            } else if is_id {
+                if let Some(id) = valid_app_id(value) {
+                    fallback.get_or_insert(id);
+                }
+            }
+        }
+    }
+    fallback
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct StoreInfo {
+    pub title: Option<String>,
+    /** Microsoft Store product id, e.g. 9P5786PJB9RP. Not a Steam App ID. */
+    pub store_id: Option<String>,
+}
+
+fn between<'a>(text: &'a str, start: &str, end: &str) -> Option<&'a str> {
+    let from = text.find(start)? + start.len();
+    let len = text[from..].find(end)?;
+    Some(text[from..from + len].trim())
+}
+
+/// Reads the real title of a Microsoft Store game from its config or the emulator's copy of it.
+pub fn read_store_info(root: &Path, emulator_dir: Option<&Path>) -> StoreInfo {
+    let real = |s: &str| (!s.is_empty() && !s.starts_with("ms-resource:")).then(|| s.to_string());
+    let mut info = StoreInfo::default();
+
+    if let Some(text) = read_text(&root.join("MicrosoftGame.config")) {
+        info.title = between(&text, "DefaultDisplayName=\"", "\"").and_then(real);
+        info.store_id = between(&text, "<StoreId>", "</StoreId>").and_then(real);
+    }
+
+    let emu = emulator_dir
+        .and_then(|d| read_text(&d.join("ms_emu.json")))
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
+    if let Some(json) = emu {
+        let package = &json["Packages"][0];
+        let field = |a: &str, b: &str| package[a][b].as_str().and_then(real);
+        info.title = info
+            .title
+            .or_else(|| field("StoreProduct", "Title"))
+            .or_else(|| field("PackageDetails", "DisplayName"));
+        info.store_id = info.store_id.or_else(|| field("StoreProduct", "StoreId"));
+    }
+    info
+}
+
+/// Names of the emulator / crack files sitting in a folder, so the user can see what was found.
+fn emulator_files(dir: &Path) -> Vec<String> {
+    const KNOWN: &[&str] = &[
+        "rune.dll", "ms_emu.json", "winmm.dll", "xgameruntime.dll", "steam_api.dll", "steam_api64.dll",
+        "steam_emu.ini", "steam_appid.txt", "steam_settings", "anadius.cfg", "cream_api.ini", "onlinefix.ini",
+        "onlinefix64.dll", "tenoke.ini", "coldclientloader.ini", "steam_api64.rne",
+    ];
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|n| {
+            let n = n.to_lowercase();
+            KNOWN.contains(&n.as_str()) || n.ends_with(".cdx") || n.ends_with(".v38")
+        })
+        .collect();
+    names.sort_by_key(|n| n.to_lowercase());
+    names
+}
+
+/// Best name for a game: what the game says about itself, else the exe or folder name.
+fn guess_title(exe_path: &Path, root: &Path, store: &StoreInfo) -> String {
+    use crate::commands::cleaner::clean_title;
+    if let Some(title) = &store.title {
+        return title.clone();
+    }
+    let folder = || clean_title(&format!("{}.dir", root.file_name().unwrap_or_default().to_string_lossy()));
+    // "Project-Win64-Shipping" says less than the folder the game is installed in.
+    if is_shipping_exe(exe_path) {
+        return folder();
+    }
+    let title = clean_title(&exe_path.file_name().unwrap_or_default().to_string_lossy());
+    if is_generic_title(&title) { folder() } else { title }
+}
+
 fn has_crack_marker(dir: &Path) -> bool {
     dir.join("steam_emu.ini").exists()
         || dir.join("anadius.cfg").exists()
@@ -317,7 +547,7 @@ fn has_cdx_file(dir: &Path) -> bool {
 ///
 /// The real CODEX steam_emu.ini looks like this:
 ///
-/// ```
+/// ```text
 /// ### ÜÛÛÛÛÛ  Ü ...CODEX ASCII art...
 /// ### Game data stored at %SystemDrive%\Users\Public\Documents\Steam\CODEX\883710
 /// ###
@@ -397,7 +627,7 @@ pub fn parse_steam_emu_save_path(path: &Path) -> Option<PathBuf> {
 /// Parse `ContentId` from an Anadius `anadius.cfg` (Valve KeyValues format).
 ///
 /// The file looks like:
-/// ```
+/// ```text
 /// properties
 /// "Config2"
 /// {
@@ -533,29 +763,15 @@ pub async fn scan_directory(
             log::info!("Running native scanner on {:?}", dir);
             
             tokio::task::spawn_blocking(move || {
-                let best_exe = find_best_exe(&dir);
-                let (crack_type, app_id, _) = detect_crack(&dir);
-                
+                let best_exe = find_shipping_exe(&dir).or_else(|| find_best_exe(&dir));
+                let (crack_type, mut app_id, crack_dir) = detect_crack(&dir);
+                if app_id.is_empty() {
+                    app_id = app_id_from_configs(crack_dir.as_deref().unwrap_or(&dir)).unwrap_or_default();
+                }
+                let store = read_store_info(&dir, crack_dir.as_deref());
+
                 let exe_path = best_exe.map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
-            
-                let mut guessed_title = if !exe_path.is_empty() {
-                    let filename = Path::new(&exe_path).file_name().unwrap_or_default().to_string_lossy().to_string();
-                    crate::commands::cleaner::clean_title(&filename)
-                } else {
-                    crate::commands::cleaner::clean_title(&dir.file_name().unwrap_or_default().to_string_lossy())
-                };
-
-                if is_generic_title(&guessed_title) {
-                    if let Some(parent) = Path::new(&exe_path).parent() {
-                        if let Some(pn) = parent.file_name() {
-                            guessed_title = crate::commands::cleaner::clean_title(&pn.to_string_lossy().to_string());
-                        }
-                    }
-                }
-
-                if is_generic_title(&guessed_title) {
-                    guessed_title = crate::commands::cleaner::clean_title(&dir.file_name().unwrap_or_default().to_string_lossy());
-                }
+                let guessed_title = guess_title(Path::new(&exe_path), &dir, &store);
 
                 ScannedGame {
                     executable_path: exe_path,
@@ -590,6 +806,8 @@ pub struct SingleScanResult {
     pub achievements_ini: Option<String>,
     pub achievements_json: Option<String>,
     pub achievements_xml: Option<String>,
+    pub store_id: Option<String>,
+    pub emulator_files: Vec<String>,
 }
 
 #[tauri::command]
@@ -604,24 +822,23 @@ pub async fn scan_single_game(
 
     let install_dir = infer_install_dir(&exe_path);
     
-    // Auto-resolve UE Shipping exe
-    for entry in WalkDir::new(&install_dir).max_depth(4).into_iter().filter_map(|e| e.ok()) {
-        if entry.file_type().is_file() {
-            let name = entry.file_name().to_string_lossy();
-            if name.ends_with("-Win64-Shipping.exe") && exe_path != entry.path() {
-                log::info!("Auto-resolved UE shipping exe: {:?}", entry.path());
-                exe_path = entry.into_path();
-                break;
-            }
+    // A starter exe at the root of an Unreal game just launches the shipping exe.
+    if exe_path.parent() == Some(install_dir.as_path()) {
+        if let Some(shipping) = find_shipping_exe(&install_dir) {
+            log::info!("Using the Unreal shipping exe: {:?}", shipping);
+            exe_path = shipping;
         }
     }
 
     log::info!("Running single native scanner on {:?}", install_dir);
 
-    let (crack_type, app_id, _) = detect_crack(&install_dir);
-
-    let filename = exe_path.file_name().unwrap_or_default().to_string_lossy().to_string();
-    let guessed_title = crate::commands::cleaner::clean_title(&filename);
+    let (crack_type, mut app_id, crack_dir) = detect_crack(&install_dir);
+    if app_id.is_empty() {
+        app_id = app_id_from_configs(crack_dir.as_deref().unwrap_or(&install_dir)).unwrap_or_default();
+    }
+    let store = read_store_info(&install_dir, crack_dir.as_deref());
+    let guessed_title = guess_title(&exe_path, &install_dir, &store);
+    let emulator_files = crack_dir.as_deref().map(emulator_files).unwrap_or_default();
 
     let app_id_ref = if app_id.is_empty() { None } else { Some(app_id.as_str()) };
     let default_roots = crate::settings::default_scan_roots();
@@ -658,6 +875,8 @@ pub async fn scan_single_game(
         achievements_ini,
         achievements_json,
         achievements_xml,
+        store_id: store.store_id,
+        emulator_files,
     })
 }
 
@@ -833,6 +1052,66 @@ mod tests {
         let (ct, id, _) = detect_crack(dir.path());
         assert_eq!(ct, CrackType::Goldberg);
         assert_eq!(id, "99999");
+    }
+
+    /// The layout of a RUNE release of an Unreal + Microsoft Store game.
+    fn gdk_unreal_game(root: &Path) -> (PathBuf, PathBuf) {
+        let bin = root.join("Dungeons").join("Binaries").join("WinGDK");
+        fs::create_dir_all(&bin).unwrap();
+        fs::create_dir_all(root.join("Engine").join("Binaries").join("ThirdParty")).unwrap();
+        fs::write(root.join("Engine/Binaries/ThirdParty/steam_api64.dll"), "").unwrap();
+        fs::write(
+            root.join("MicrosoftGame.config"),
+            "\u{feff}<Game><ShellVisuals DefaultDisplayName=\"Minecraft Dungeons II\" /><StoreId>9P5786PJB9RP</StoreId></Game>",
+        )
+        .unwrap();
+        for name in ["RUNE.dll", "winmm.dll", "xgameruntime.dll"] {
+            fs::write(bin.join(name), "").unwrap();
+        }
+        fs::write(bin.join("ms_emu.json"), r#"{"TitleId":"6B9DE498","Packages":[{"StoreProduct":{"Title":"Other"}}]}"#).unwrap();
+        let shipping = bin.join("Dungeons-WinGDK-Shipping.exe");
+        fs::write(&shipping, "").unwrap();
+        let starter = root.join("Dungeons.exe");
+        fs::write(&starter, "").unwrap();
+        (starter, shipping)
+    }
+
+    #[test]
+    fn reads_an_unreal_store_game_with_a_rune_emulator() {
+        let dir = tempdir().unwrap();
+        let root = dir.path().join("Minecraft Dungeons II");
+        let (starter, shipping) = gdk_unreal_game(&root);
+
+        assert_eq!(infer_install_dir(&starter), root);
+        assert_eq!(infer_install_dir(&shipping), root);
+        assert_eq!(find_shipping_exe(&root), Some(shipping.clone()));
+
+        // RUNE wins over the engine's own steam_api dll, wherever the walk meets it first
+        let (kind, app_id, emulator_dir) = detect_crack(&root);
+        assert_eq!(kind, CrackType::Rune);
+        assert_eq!(app_id, "");
+        let emulator_dir = emulator_dir.unwrap();
+        assert_eq!(emulator_dir, shipping.parent().unwrap());
+
+        let store = read_store_info(&root, Some(&emulator_dir));
+        assert_eq!(store.store_id.as_deref(), Some("9P5786PJB9RP"));
+        assert_eq!(guess_title(&shipping, &root, &store), "Minecraft Dungeons II");
+        assert_eq!(emulator_files(&emulator_dir), ["ms_emu.json", "RUNE.dll", "winmm.dll", "xgameruntime.dll"]);
+    }
+
+    #[test]
+    fn finds_app_ids_in_unusual_config_files() {
+        let read = |name: &str, text: &str| {
+            let dir = tempdir().unwrap();
+            fs::write(dir.path().join(name), text).unwrap();
+            app_id_from_configs(dir.path())
+        };
+        assert_eq!(read("OnlineFix.ini", "[Main]\nFakeAppId=480\nRealAppId=1245620\n").as_deref(), Some("1245620"));
+        assert_eq!(read("cream_api.ini", "[steam]\nappid = 367520 ; comment\n").as_deref(), Some("367520"));
+        assert_eq!(read("tenoke.ini", "[TENOKE]\nid = 2050650 # game\n").as_deref(), Some("2050650"));
+        assert_eq!(read("emu.json", r#"{"settings":{"SteamAppId":892970}}"#).as_deref(), Some("892970"));
+        assert_eq!(read("appid.txt", " 413150\n").as_deref(), Some("413150"));
+        assert_eq!(read("settings.ini", "id=55\nappid=480\n"), None);
     }
 
     #[test]

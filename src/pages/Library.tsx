@@ -157,7 +157,7 @@ export default function LibraryPage() {
         setRenaming(id);
     };
 
-    // Halo top-bar style rectangular filter tab
+    // Filter tab
     const filterTab = (id: string, label: React.ReactNode, count?: number) => {
         const active = filter === id;
         return (
@@ -165,7 +165,7 @@ export default function LibraryPage() {
                 key={id}
                 onClick={() => setFilter(id)}
                 className={cn(
-                    "inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-[2px] border px-3.5 font-display text-[12px] font-semibold uppercase tracking-[0.12em]",
+                    "inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-[2px] border px-3.5 font-display text-[12px] font-semibold",
                     "transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97]",
                     active
                         ? "border-select-bg bg-select-bg text-select-fg"
@@ -206,7 +206,7 @@ export default function LibraryPage() {
             <header className="shrink-0 space-y-4 border-b border-line px-8 pb-4 pt-14">
                 <div className="flex flex-wrap items-end justify-between gap-4">
                     <div className="flex items-baseline gap-3.5">
-                        <h1 className="hud-title text-[26px] leading-none tracking-[0.12em]">Library</h1>
+                        <h1 className="hud-title text-[26px] leading-none">Library</h1>
                         <span className="font-mono text-xs tabular-nums text-fg-mute">
                             {visible.length === games.length ? `${games.length} titles` : `${visible.length} / ${games.length} titles`}
                         </span>
@@ -217,7 +217,7 @@ export default function LibraryPage() {
                     </div>
                 </div>
 
-                {/* Halo-inspired rectangular filter bar */}
+                {/* Filter bar */}
                 <div className="no-scrollbar -mx-1 flex items-center gap-1.5 overflow-x-auto px-1">
                     {filterTab("all", "All", counts.all)}
                     {filterTab("favorites", <><Heart size={12} /> Favorites</>, counts.favorites)}
@@ -257,7 +257,7 @@ export default function LibraryPage() {
                     )}
                     <button
                         onClick={addCollection}
-                        className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-dashed border-line-strong px-3 font-display text-[12px] font-semibold uppercase tracking-[0.11em] text-fg-mute transition-colors hover:border-white/40 hover:text-fg"
+                        className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-dashed border-line-strong px-3 font-display text-[12px] font-semibold text-fg-mute transition-colors hover:border-white/40 hover:text-fg"
                     >
                         <FolderPlus size={13} /> Collection
                     </button>

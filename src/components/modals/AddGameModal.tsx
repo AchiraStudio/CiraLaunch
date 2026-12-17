@@ -6,7 +6,7 @@ import { useUiStore } from "../../store/uiStore";
 import { useGameStore } from "../../store/gameStore";
 import { call, errMsg } from "../../lib/tauri";
 import { fetchSteamMetadata, steamArtwork, steamToFields } from "../../services/steamService";
-import type { UniversalMetadataItem } from "../../services/metadataService";
+import { findSteamAppId, type UniversalMetadataItem } from "../../services/metadataService";
 import type { ExecutionMethod, NewGame } from "../../types/game";
 import { ExecutionMethodSettings } from "../game/ExecutionMethodSettings";
 import { MetadataSearchPanel } from "./MetadataSearchPanel";
@@ -23,6 +23,7 @@ const STEP_LABEL: Record<Step, string> = { pick: "Choose executable", details: "
 interface ScanResult {
     executable_path: string; guessed_title: string; install_dir: string; crack_type: string; app_id: string;
     achievements_ini?: string; achievements_json?: string; achievements_xml?: string;
+    store_id?: string | null; emulator_files: string[];
 }
 
 interface Meta {
@@ -57,6 +58,7 @@ export function AddGameModal() {
     const [crack, setCrack] = useState<string | null>(null);
     const [appId, setAppId] = useState("");
     const [achPath, setAchPath] = useState<string | null>(null);
+    const [scan, setScan] = useState<ScanResult | null>(null);
 
     const [meta, setMeta] = useState<Meta | null>(null);
     const [applyMeta, setApplyMeta] = useState(true);
@@ -69,7 +71,7 @@ export function AddGameModal() {
         try {
             const data = await fetchSteamMetadata(id.trim());
             const f = steamToFields(data);
-            const art = steamArtwork(id.trim(), data.header_image);
+            const art = await steamArtwork(id.trim(), data.header_image);
             setMeta({
                 sourceLabel: "Steam",
                 title: f.title,
@@ -120,18 +122,15 @@ export function AddGameModal() {
         const sel = await openDialog({ multiple: false, filters: [{ name: "Executables", extensions: ["exe"] }] }).catch(() => null);
         if (typeof sel !== "string") return;
         setExePath(sel); setBusy("scan"); setStep("details");
-        // Auto-detect Xbox Series X|S Scarlett binaries for VODKA execution
-        const lowerExe = sel.toLowerCase();
-        if (lowerExe.includes("scarlett") || lowerExe.endsWith("game_scarlett_master.exe")) {
-            setMethod("vodka");
-            setShowAdvanced(true);
-        }
         try {
             const r = await call<ScanResult>("scan_single_game", { path: sel });
             setExePath(r.executable_path); setTitle(r.guessed_title); setInstallDir(r.install_dir);
-            setCrack(r.crack_type); setAppId(r.app_id || "");
+            setScan(r); setCrack(r.crack_type); setMeta(null);
             setAchPath(r.achievements_json || r.achievements_ini || r.achievements_xml || null);
-            if (r.app_id) await loadSteam(r.app_id, true);
+            // Anadius records an EA content id, not a Steam one. Without an id, match the name on Steam.
+            const steamId = (r.crack_type !== "anadius" && r.app_id) || String((await findSteamAppId(r.guessed_title)) ?? "");
+            setAppId(steamId);
+            if (steamId) await loadSteam(steamId, true);
         } catch (e) {
             console.error("Scanner failed:", e);
             const cleaned = await call<string>("clean_title", { filename: sel.split(/[\\/]/).pop() || "" }).catch(() => "");
@@ -153,13 +152,13 @@ export function AddGameModal() {
         try {
             const cache = async (url: string | null | undefined, type: string) => {
                 if (!url || !url.startsWith("http")) return url ?? null;
-                return call<string>("download_url_to_cache", { url, imageType: type }).catch(() => url);
+                return call<string>("download_url_to_cache", { url, imageType: type }).catch(() => null);
             };
             const use = applyMeta && meta;
             const [cover, bg, logo] = use ? await Promise.all([cache(meta.cover, "cover"), cache(meta.background, "background"), cache(meta.logo, "logo")]) : [null, null, null];
             const finalSteamId = appId.trim() ? parseInt(appId, 10) || null : (use ? meta.steamAppId : null);
             const game: NewGame = {
-                id: crypto.randomUUID(), title: title.trim(), executable_path: exePath, source: method === "vodka" ? "xbox" : "manual",
+                id: crypto.randomUUID(), title: title.trim(), executable_path: exePath, source: "manual",
                 added_at: new Date().toISOString(), is_favorite: false, run_as_admin: false,
                 cover_path: cover, background_path: bg, logo_path: logo,
                 description: use ? meta.description : null, developer: use ? meta.developer : null, publisher: use ? meta.publisher : null,
@@ -202,8 +201,8 @@ export function AddGameModal() {
                 <div className="flex flex-col items-center gap-5 py-10 text-center">
                     <div className="hud-brackets grid h-16 w-16 place-items-center rounded-[2px] border border-line-strong bg-white/[0.03] text-accent"><FolderOpen size={26} /></div>
                     <div className="max-w-sm">
-                        <h3 className="hud-title text-lg tracking-[0.1em]">Pick the game's .exe</h3>
-                        <p className="mt-1.5 text-sm italic leading-relaxed text-fg-mute">Detects titles, Steam App IDs, Xbox Series Scarlett executables (VODKA), and achievement files automatically.</p>
+                        <h3 className="hud-title text-lg">Pick the game's .exe</h3>
+                        <p className="mt-1.5 text-sm italic leading-relaxed text-fg-mute">Detects titles, Steam App IDs, and achievement files automatically.</p>
                     </div>
                     <Button variant="tactical" size="lg" icon={<FolderOpen size={16} />} onClick={() => void pick()}>Choose executable</Button>
                 </div>
@@ -226,12 +225,16 @@ export function AddGameModal() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <Badge tone={crack && crack !== "unknown" ? "ok" : "neutral"} icon={crack && crack !== "unknown" ? <CheckCircle2 size={11} /> : <Activity size={11} />}>Emulator: {crack ?? "unknown"}</Badge>
-                        {method === "vodka" && <Badge tone="accent">VODKA Xbox Series detected</Badge>}
                         {achPath && <Badge tone="warn">Achievements file found</Badge>}
+                        {/-shipping\.exe$/i.test(exePath) && <Badge tone="accent">Unreal Engine shipping exe</Badge>}
+                        {scan?.store_id && <Badge>Microsoft Store ID {scan.store_id}</Badge>}
                     </div>
+                    {!!scan?.emulator_files.length && (
+                        <p className="font-mono text-[11px] text-fg-mute">Emulator files: {scan.emulator_files.join(", ")}</p>
+                    )}
                     <div>
-                        <button type="button" onClick={() => setShowAdvanced(!showAdvanced)} className="font-display text-[12px] font-semibold uppercase tracking-[0.12em] text-accent hover:underline">
-                            {showAdvanced ? "Hide" : "Show"} launch method & VODKA options
+                        <button type="button" onClick={() => setShowAdvanced(!showAdvanced)} className="font-display text-[12px] font-semibold text-accent hover:underline">
+                            {showAdvanced ? "Hide" : "Show"} launch method options
                         </button>
                         {showAdvanced && (
                             <div className="mt-3">
@@ -240,8 +243,6 @@ export function AddGameModal() {
                                     setExecutionMethod={setMethod}
                                     launcherPath={launcherPath}
                                     setLauncherPath={setLauncherPath}
-                                    launchArgs={launchArgs}
-                                    setLaunchArgs={setLaunchArgs}
                                 />
                             </div>
                         )}
@@ -290,7 +291,7 @@ export function AddGameModal() {
                         {applyMeta && meta?.cover ? <img src={meta.cover} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-fg-mute"><Gamepad2 size={34} /></div>}
                     </div>
                     <div>
-                        <h3 className="hud-title text-xl tracking-[0.08em]">{title}</h3>
+                        <h3 className="hud-title text-xl">{title}</h3>
                         <p className="mx-auto mt-1 max-w-md truncate font-mono text-xs text-fg-mute" title={exePath}>{exePath}</p>
                     </div>
                     <p className="text-[13px] italic text-fg-mute">Desktop and Start Menu shortcuts will be created for you.</p>

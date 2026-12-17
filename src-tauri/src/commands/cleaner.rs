@@ -3,8 +3,7 @@ use regex::Regex;
 
 lazy_static! {
     static ref VERSION_REGEX: Regex = Regex::new(r"(?i)v?\d+(\.\d+)+").unwrap();
-    static ref NOISE_REGEX: Regex = Regex::new(r"(?i)[-\[\(]?(CODEX|SKIDROW|EMPRESS|FLT|RELOADED|CPY|DODI|FITGIRL|GOG|RUNE|TENOKE|PLAZA)[-\]\)]?").unwrap();
-    static ref YEAR_ABBREV_REGEX: Regex = Regex::new(r"\b([0-9]{2})$").unwrap();
+    static ref NOISE_REGEX: Regex = Regex::new(r"(?i)[-\[\(]?(\b|_)(CODEX|SKIDROW|EMPRESS|FLT|RELOADED|CPY|DODI|FITGIRL|GOG|RUNE|TENOKE|PLAZA)(\b|_)[-\]\)]?").unwrap();
 }
 
 #[tauri::command]
@@ -25,18 +24,6 @@ pub fn clean_title(filename: &str) -> String {
     // 4. Replace separators
     cleaned = cleaned.replace('_', " ").replace('.', " ");
 
-    // 4.5. Expand trailing 2-digit years (e.g. " 24" -> " 2024", " 98" -> " 1998")
-    cleaned = YEAR_ABBREV_REGEX
-        .replace_all(&cleaned, |caps: &regex::Captures| {
-            let year: u32 = caps[1].parse().unwrap_or(0);
-            if year >= 50 {
-                format!(" 19{}", caps[1].to_string())
-            } else {
-                format!(" 20{}", caps[1].to_string())
-            }
-        })
-        .into_owned();
-
     // 5. Trim extra spaces and normalize
     cleaned.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -54,5 +41,7 @@ mod tests {
             clean_title("The_Witcher_3_Wild_Hunt_v1.32_GOG.exe"),
             "The Witcher 3 Wild Hunt"
         );
+        assert_eq!(clean_title("Old School RuneScape.exe"), "Old School RuneScape");
+        assert_eq!(clean_title("Fallout 76.exe"), "Fallout 76");
     }
 }

@@ -27,18 +27,25 @@ pub struct ProcessIdentity {
 
 #[derive(Debug)]
 pub enum GameDbWrite {
-    UpdatePlaytime {
-        game_id: String,
-        delta_seconds: u64,
-    },
     OverwritePlaytime {
         game_id: String,
         playtime_seconds: u64,
         last_played: Option<String>,
     },
-    SetLastPlayed {
+    /** One finished play session: adds the time, counts it and stamps first/last played. */
+    RecordSession {
         game_id: String,
-        timestamp: String,
+        seconds: u64,
+        started_at: String,
+        ended_at: String,
+    },
+    /** Puts back the history of a game that was removed and added again. */
+    RestoreStats {
+        game_id: String,
+        playtime_seconds: u64,
+        session_count: u32,
+        first_played: Option<String>,
+        last_played: Option<String>,
     },
     InsertGame(crate::db::queries::NewGame),
     DeleteGame {
@@ -173,4 +180,6 @@ pub struct AppState {
     pub metadata_provider: Arc<dyn crate::metadata::MetadataProvider>,
     pub image_cache: Arc<crate::metadata::ImageCache>,
     pub metadata_refresh_lock: tokio::sync::Mutex<std::collections::HashSet<String>>,
+    /** Games whose launch is in progress, so two launch requests can't start a game twice. */
+    pub launching: Mutex<std::collections::HashSet<String>>,
 }

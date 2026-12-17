@@ -22,12 +22,12 @@ export function applyAccent(hex: string | undefined | null) {
 }
 
 export const ACCENT_PRESETS = [
-    { name: "Tactical Cyan", value: "#22d3ee" },
-    { name: "UNSC Azure", value: "#3b82f6" },
-    { name: "Spartan Amber", value: "#f59e0b" },
+    { name: "Cyan", value: "#22d3ee" },
+    { name: "Blue", value: "#3b82f6" },
+    { name: "Amber", value: "#f59e0b" },
     { name: "Emerald", value: "#10b981" },
-    { name: "Plasma Violet", value: "#8b5cf6" },
+    { name: "Violet", value: "#8b5cf6" },
     { name: "Crimson", value: "#ef4444" },
     { name: "Rose", value: "#ec4899" },
-    { name: "Titanium", value: "#cbd5e1" },
+    { name: "Gray", value: "#cbd5e1" },
 ] as const;

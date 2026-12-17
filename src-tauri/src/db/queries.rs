@@ -220,6 +220,24 @@ pub fn get_game_by_id(
 }
 
 #[allow(dead_code)]
+/// Also used on shutdown, where the queued writer may no longer get to run.
+pub fn record_session_conn(
+    conn: &rusqlite::Connection,
+    game_id: &str,
+    seconds: u64,
+    started_at: &str,
+    ended_at: &str,
+) -> rusqlite::Result<usize> {
+    conn.execute(
+        "UPDATE games SET playtime_seconds = playtime_seconds + ?1,
+             session_count = IFNULL(session_count, 0) + 1,
+             first_played = IFNULL(first_played, ?2),
+             last_played = ?3
+         WHERE id = ?4",
+        rusqlite::params![seconds as i64, started_at, ended_at, game_id],
+    )
+}
+
 pub fn get_game_exe_map(
     pool: &Pool<SqliteConnectionManager>,
 ) -> anyhow::Result<HashMap<String, String>> {
@@ -236,6 +254,11 @@ pub fn get_game_exe_map(
     let mut map = HashMap::new();
     for item in iter {
         let (path, id) = item?;
+        // vodka-launcher.exe also opens its own settings window, so never auto-attach to it:
+        // playtime only counts when the game is started from the library.
+        if path.ends_with("vodka-launcher.exe") {
+            continue;
+        }
         map.insert(path, id);
     }
     Ok(map)

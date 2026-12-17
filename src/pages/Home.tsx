@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     Play, Square, Clock, Trophy, Heart, Plus, FolderSearch, Gamepad2, ChevronRight, Info,
@@ -12,14 +12,22 @@ import { useUiStore } from "../store/uiStore";
 import { useLocalImage } from "../hooks/useLocalImage";
 import { useElapsed } from "../hooks/useElapsed";
 import { openContextMenu } from "../store/menuStore";
+import { useSettingsStore } from "../store/settingsStore";
+import { music, useMusicStore } from "../services/music";
 import { formatElapsed, formatHours, formatPlaytime, timeAgo } from "../lib/format";
 import { GameCard } from "../components/game/GameCard";
 import { Button } from "../components/ui/Button";
 import { EmptyState, ProgressBar } from "../components/ui/controls";
+import { Equalizer } from "../components/ui/Equalizer";
 import { cn } from "../lib/utils";
 import type { Game } from "../types/game";
 
-function CommandStage({
+function greeting() {
+    const hour = new Date().getHours();
+    return hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+}
+
+function Stage({
     roster,
     featured,
     onSelect,
@@ -37,6 +45,16 @@ function CommandStage({
     const running = runningMap[featured.id];
     const busy = useProcessStore((s) => !!(s.launching[featured.id] || s.stopping[featured.id]));
     const elapsed = useElapsed(running?.startTime);
+    const playingId = useMusicStore((s) => (s.audible ? s.track?.gameId : null));
+
+    // Resting on a title plays its soundtrack; sweeping the mouse across the list doesn't.
+    const rest = useRef<number>(0);
+    const highlight = (id: string) => {
+        onSelect(id);
+        window.clearTimeout(rest.current);
+        rest.current = window.setTimeout(() => music.focus(id), 700);
+    };
+    useEffect(() => () => window.clearTimeout(rest.current), []);
 
     const { src: bgFocal, pos } = splitFocal(featured.background_path);
     const { src: bgSrc } = useLocalImage(bgFocal ?? featured.cover_path);
@@ -49,10 +67,10 @@ function CommandStage({
         : null;
 
     const subtitle = running
-        ? `Session active · ${formatElapsed(elapsed)} elapsed.`
+        ? `Playing now · ${formatElapsed(elapsed)}`
         : featured.last_played
-            ? `${featured.developer ? `${featured.developer} · ` : ""}Last played ${timeAgo(featured.last_played)} · ${formatPlaytime(featured.playtime_seconds)} logged.`
-            : `${featured.developer ? `${featured.developer} · ` : ""}${featured.genre || "Ready to launch from your local vault."}`;
+            ? `${featured.developer ? `${featured.developer} · ` : ""}Last played ${timeAgo(featured.last_played)} · ${formatPlaytime(featured.playtime_seconds)} played`
+            : `${featured.developer ? `${featured.developer} · ` : ""}${featured.genre || "Ready to play"}`;
 
     return (
         <section className="relative isolate min-h-[500px] w-full overflow-hidden border-b border-line">
@@ -63,37 +81,37 @@ function CommandStage({
                     src={bgSrc}
                     alt=""
                     decoding="async"
-                    className="absolute inset-0 -z-20 h-full w-full animate-fade-in object-cover opacity-75"
+                    className="hero-backdrop absolute inset-0 -z-20 h-full w-full object-cover opacity-75"
                     style={{ objectPosition: pos === "center" ? "center 22%" : pos }}
                 />
             ) : (
                 <div className="absolute inset-0 -z-20 bg-[radial-gradient(1000px_500px_at_68%_20%,color-mix(in_oklab,var(--color-accent)_16%,transparent),transparent)]" />
             )}
 
-            {/* Directional atmospheric vignettes for crisp HUD readability */}
+            {/* Darken the art so text stays readable */}
             <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-[#070a10] via-[#070a10]/72 to-[#070a10]/35" />
             <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-[#070a10] via-transparent to-[#070a10]/55" />
 
             <div className="mx-auto flex h-full min-h-[500px] max-w-[1280px] flex-col justify-between gap-8 px-8 pb-8 pt-14">
-                {/* Top HUD identity strip */}
+                {/* Greeting and library totals */}
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
                         <span className="h-2 w-2 rounded-[1px] bg-accent" aria-hidden="true" />
-                        <h1 className="hud-title text-[20px] tracking-[0.16em]">
-                            {username ? `${username} · Command Hub` : "Command Hub"}
+                        <h1 className="hud-title text-[20px]">
+                            {username ? `${greeting()}, ${username}` : greeting()}
                         </h1>
                     </div>
 
-                    {/* Unified hairline-divided telemetry bar */}
+                    {/* Totals */}
                     <div className="flex flex-wrap items-center divide-x divide-white/12 rounded-[2px] border border-white/15 bg-[#070a10]/72">
                         {[
-                            { label: "Titles", value: stats.games.toLocaleString() },
+                            { label: "Games", value: stats.games.toLocaleString() },
                             { label: "Hours", value: formatHours(stats.totalSeconds) },
-                            { label: "Trophies", value: stats.unlocked.toLocaleString() },
-                            { label: "Pinned", value: stats.favCount.toLocaleString() },
+                            { label: "Achievements", value: stats.unlocked.toLocaleString() },
+                            { label: "Favorites", value: stats.favCount.toLocaleString() },
                         ].map((s) => (
                             <div key={s.label} className="flex items-baseline gap-2 px-3.5 py-1.5">
-                                <span className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-fg-mute">
+                                <span className="font-display text-[11px] font-semibold text-fg-mute">
                                     {s.label}
                                 </span>
                                 <span className="font-mono text-[13px] font-semibold tabular-nums text-fg">
@@ -104,18 +122,18 @@ function CommandStage({
                     </div>
                 </div>
 
-                {/* Main Halo-inspired split: left vertical command roster, right bracketed dossier */}
+                {/* Recent games on the left, the highlighted game on the right */}
                 <div className="grid items-end gap-8 lg:grid-cols-[minmax(280px,360px)_1fr]">
-                    {/* Left: Vertical tracked-uppercase quick launch stack */}
+                    {/* Recent games */}
                     <div>
                         <div className="mb-2.5 flex items-center justify-between">
-                            <span className="caption text-fg-soft">Quick Launch</span>
+                            <span className="caption text-fg-soft">Jump back in</span>
                             <span className="font-mono text-[11px] tabular-nums text-fg-mute">
-                                {roster.length} Ready
+                                {roster.length} {roster.length === 1 ? "game" : "games"}
                             </span>
                         </div>
 
-                        <div className="border-t border-white/16" role="listbox" aria-label="Quick launch games">
+                        <div className="border-t border-white/16" role="listbox" aria-label="Recent games">
                             {roster.map((g) => {
                                 const isSelected = g.id === featured.id;
                                 const isRunning = !!runningMap[g.id];
@@ -125,8 +143,9 @@ function CommandStage({
                                         type="button"
                                         role="option"
                                         aria-selected={isSelected}
-                                        onMouseEnter={() => onSelect(g.id)}
-                                        onFocus={() => onSelect(g.id)}
+                                        onMouseEnter={() => highlight(g.id)}
+                                        onMouseLeave={() => window.clearTimeout(rest.current)}
+                                        onFocus={() => highlight(g.id)}
                                         onClick={() => open(g)}
                                         className={cn(
                                             "group relative flex h-11 w-full items-center justify-between gap-3 border-b border-white/16 px-4 text-left",
@@ -136,10 +155,11 @@ function CommandStage({
                                                 : "bg-transparent text-fg/90 hover:bg-white/[0.06] hover:text-white",
                                         )}
                                     >
-                                        <span className="truncate font-display text-[15px] font-bold uppercase tracking-[0.14em]">
+                                        <span className="truncate font-display text-[15px] font-bold">
                                             {g.title}
                                         </span>
                                         <span className="flex shrink-0 items-center gap-2">
+                                            {g.id === playingId && <Equalizer />}
                                             {isRunning && (
                                                 <span className="h-2 w-2 animate-pulse rounded-full bg-ok" title="Running" />
                                             )}
@@ -162,24 +182,25 @@ function CommandStage({
                         </p>
                     </div>
 
-                    {/* Right: Featured game bracketed HUD dossier & launch controls */}
+                    {/* Highlighted game */}
                     <div className="flex flex-col items-start lg:items-end">
                         <div className="hud-brackets w-full max-w-[480px] rounded-[2px] border border-white/20 bg-[#080c14]/78 p-6 shadow-[0_24px_56px_-18px_rgba(0,0,0,0.85)]">
+                            <div key={featured.id} className="animate-rise">
                             <div className="mb-4 flex items-center justify-between gap-3">
-                                <span className="inline-flex items-center gap-2 font-display text-[12px] font-semibold uppercase tracking-[0.16em] text-fg-soft">
+                                <span className="inline-flex items-center gap-2 font-display text-[12px] font-semibold text-fg-soft">
                                     {running ? (
                                         <>
                                             <span className="h-2 w-2 animate-pulse rounded-full bg-ok" />
-                                            <span className="text-ok">Active Session · {formatElapsed(elapsed)}</span>
+                                            <span className="text-ok">Playing · {formatElapsed(elapsed)}</span>
                                         </>
                                     ) : featured.last_played ? (
-                                        <>Continue · {timeAgo(featured.last_played)}</>
+                                        <>Last played {timeAgo(featured.last_played)}</>
                                     ) : (
-                                        <>Ready to Deploy</>
+                                        <>Not played yet</>
                                     )}
                                 </span>
                                 {featured.genre && (
-                                    <span className="truncate font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-fg-mute">
+                                    <span className="truncate font-display text-[11px] font-semibold text-fg-mute">
                                         {featured.genre.split(",")[0]}
                                     </span>
                                 )}
@@ -194,7 +215,7 @@ function CommandStage({
                                     className="mb-5 max-h-[76px] max-w-[320px] object-contain object-left drop-shadow-[0_4px_16px_rgb(0_0_0/0.75)]"
                                 />
                             ) : (
-                                <h2 className="hud-title mb-4 text-balance text-[30px] leading-[1.08] tracking-[0.06em]">
+                                <h2 className="hud-title mb-4 text-balance text-[30px] leading-[1.08]">
                                     {featured.title}
                                 </h2>
                             )}
@@ -234,6 +255,7 @@ function CommandStage({
                                     Details
                                 </Button>
                             </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -249,20 +271,20 @@ function Rail({ title, games, to, icon }: { title: string; games: Game[]; to?: s
     return (
         <section>
             <div className="mb-3.5 flex items-center justify-between border-b border-line pb-2">
-                <h2 className="hud-title flex items-center gap-2 text-[15px] tracking-[0.14em]">
+                <h2 className="hud-title flex items-center gap-2 text-[15px]">
                     {icon}
                     {title}
                 </h2>
                 {to && (
                     <button
                         onClick={() => navigate(to)}
-                        className="inline-flex items-center gap-1 font-display text-[12px] font-semibold uppercase tracking-[0.12em] text-fg-mute transition-colors hover:text-fg"
+                        className="inline-flex items-center gap-1 font-display text-[12px] font-semibold text-fg-mute transition-colors hover:text-fg"
                     >
-                        View All <ChevronRight size={14} />
+                        View all <ChevronRight size={14} />
                     </button>
                 )}
             </div>
-            <div className="no-scrollbar -mx-2 flex gap-4 overflow-x-auto px-2 pb-3 pt-1">
+            <div className="stagger no-scrollbar -mx-2 flex gap-4 overflow-x-auto px-2 pb-3 pt-1">
                 {games.map((g) => (
                     <div key={g.id} className="w-[152px] shrink-0">
                         <GameCard game={g} onOpen={open} onPlay={play} onContext={(e, game) => openContextMenu(e, menu(game))} />
@@ -311,14 +333,22 @@ export default function Home() {
         };
     }, [games, running]);
 
-    const [selectedId, setSelectedId] = useState<string | null>(null);
-    const featured = useMemo(() => {
-        if (selectedId) {
-            const match = data.roster.find((g) => g.id === selectedId);
-            if (match) return match;
-        }
-        return data.roster[0] ?? null;
-    }, [data.roster, selectedId]);
+    // The highlighted game follows the music: when a game's song comes on, the stage shows that game.
+    const playingId = useMusicStore((s) => s.track?.gameId ?? null);
+    const [selectedId, setSelectedId] = useState<string | null>(playingId);
+    useEffect(() => { if (playingId) setSelectedId(playingId); }, [playingId]);
+
+    const featured = games.find((g) => g.id === selectedId) ?? data.roster[0] ?? null;
+    const roster = !featured || data.roster.some((g) => g.id === featured.id)
+        ? data.roster
+        : [...data.roster.slice(0, 4), featured];
+
+    // Opening the app: the highlighted game's song plays first.
+    const settingsReady = useSettingsStore((s) => !!s.settings);
+    const featuredId = featured?.id;
+    useEffect(() => {
+        if (settingsReady && featuredId && !useMusicStore.getState().track) music.focus(featuredId);
+    }, [settingsReady, featuredId]);
 
     if (loaded && games.length === 0) {
         return (
@@ -326,7 +356,7 @@ export default function Home() {
                 <EmptyState
                     icon={<Gamepad2 size={28} />}
                     title={`Welcome${username ? `, ${username}` : ""}`}
-                    description="Your vault is empty. Add your first game, or scan a folder and CiraLaunch will detect your installed titles, achievements, and artwork."
+                    description="Your library is empty. Add a game, or scan a folder and CiraLaunch will find your installed games, achievements and artwork."
                     actions={
                         <>
                             <Button variant="tactical" size="lg" icon={<Plus size={17} />} onClick={() => setAddGameOpen(true)}>Add a game</Button>
@@ -344,8 +374,8 @@ export default function Home() {
                 <div className="skeleton h-[500px] w-full" />
             ) : (
                 featured && (
-                    <CommandStage
-                        roster={data.roster}
+                    <Stage
+                        roster={roster}
                         featured={featured}
                         onSelect={setSelectedId}
                         stats={data.stats}
@@ -355,9 +385,9 @@ export default function Home() {
             )}
 
             <div className="mx-auto max-w-[1280px] space-y-10 px-8 pb-24 pt-9">
-                <Rail title="Recently Played" icon={<Clock size={15} className="text-accent" />} games={data.recent} to="/library?filter=recent" />
+                <Rail title="Recently played" icon={<Clock size={15} className="text-accent" />} games={data.recent} to="/library?filter=recent" />
                 <Rail title="Favorites" icon={<Heart size={15} className="text-rose-400" />} games={data.favorites} to="/library?filter=favorites" />
-                <Rail title="Recently Added" icon={<Plus size={15} className="text-fg-soft" />} games={data.added} to="/library" />
+                <Rail title="Recently added" icon={<Plus size={15} className="text-fg-soft" />} games={data.added} to="/library" />
             </div>
         </div>
     );

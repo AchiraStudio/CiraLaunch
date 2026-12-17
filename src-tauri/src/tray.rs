@@ -108,11 +108,6 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
 }
 
 #[tauri::command]
-pub async fn update_tray() -> Result<(), String> {
-    Ok(())
-}
-
-#[tauri::command]
 pub async fn show_main_window(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -125,6 +120,7 @@ pub async fn show_main_window(app: tauri::AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub async fn quit_app(app: tauri::AppHandle) -> Result<(), String> {
     crate::APP_EXITING.store(true, std::sync::atomic::Ordering::SeqCst);
+    crate::process::monitor::flush_running_sessions(&app);
     app.exit(0);
     Ok(())
 }

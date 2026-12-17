@@ -12,18 +12,17 @@ pub async fn run_db_writer(db_path: PathBuf, mut rx: mpsc::UnboundedReceiver<DbW
 
     while let Some(write) = rx.recv().await {
         let result = match write {
-            DbWrite::Game(GameDbWrite::UpdatePlaytime { game_id, delta_seconds }) => conn.execute(
-                "UPDATE games SET playtime_seconds = playtime_seconds + ?1 WHERE id = ?2",
-                rusqlite::params![delta_seconds, game_id],
-            ),
             // ⬅️ NEW: Overwrite playtime directly from the cloud
             DbWrite::Game(GameDbWrite::OverwritePlaytime { game_id, playtime_seconds, last_played }) => conn.execute(
                 "UPDATE games SET playtime_seconds = ?1, last_played = COALESCE(?2, last_played) WHERE id = ?3",
                 rusqlite::params![playtime_seconds, last_played, game_id],
             ),
-            DbWrite::Game(GameDbWrite::SetLastPlayed { game_id, timestamp }) => conn.execute(
-                "UPDATE games SET last_played = ?1 WHERE id = ?2",
-                rusqlite::params![timestamp, game_id],
+            DbWrite::Game(GameDbWrite::RecordSession { game_id, seconds, started_at, ended_at }) => {
+                queries::record_session_conn(&conn, &game_id, seconds, &started_at, &ended_at)
+            }
+            DbWrite::Game(GameDbWrite::RestoreStats { game_id, playtime_seconds, session_count, first_played, last_played }) => conn.execute(
+                "UPDATE games SET playtime_seconds = ?1, session_count = ?2, first_played = ?3, last_played = ?4 WHERE id = ?5",
+                rusqlite::params![playtime_seconds, session_count, first_played, last_played, game_id],
             ),
             DbWrite::Game(GameDbWrite::InsertGame(game)) => queries::insert_game_conn(&conn, game),
             DbWrite::Game(GameDbWrite::DeleteGame { game_id }) => queries::delete_game_conn(&conn, &game_id),

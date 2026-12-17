@@ -74,7 +74,7 @@ export default function Downloads() {
             <div className="mx-auto max-w-[1060px] space-y-5 px-8 pb-24 pt-14">
                 <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
                     <div>
-                        <h1 className="hud-title text-[26px] leading-none tracking-[0.12em]">Downloads</h1>
+                        <h1 className="hud-title text-[26px] leading-none">Downloads</h1>
                         <p className="mt-1.5 font-mono text-xs tabular-nums text-fg-mute">
                             {stats.active > 0 ? `${stats.active} active · ${formatBytes(stats.speed)}/s` : "Queue idle"}
                         </p>
@@ -82,7 +82,7 @@ export default function Downloads() {
                     <div className="flex items-center gap-2.5">
                         <div className="flex items-center gap-1 rounded-[2px] border border-line-strong bg-white/[0.03] py-0.5 pl-3 pr-0.5" title="Maximum simultaneous downloads">
                             <Layers size={13} className="text-fg-mute" />
-                            <span className="mx-1.5 font-display text-[12px] font-semibold uppercase tracking-[0.1em] text-fg-soft">Parallel</span>
+                            <span className="mx-1.5 font-display text-[12px] font-semibold text-fg-soft">Parallel</span>
                             <IconButton label="Fewer" size="sm" onClick={() => setConcurrent(maxConcurrent - 1)}><Minus size={13} /></IconButton>
                             <span className="w-5 text-center font-mono text-sm font-semibold tabular-nums">{maxConcurrent}</span>
                             <IconButton label="More" size="sm" onClick={() => setConcurrent(maxConcurrent + 1)}><Plus size={13} /></IconButton>

@@ -203,6 +203,7 @@ pub fn run() {
                 metadata_provider: provider,
                 image_cache: Arc::new(metadata::ImageCache::new(&app_dir)),
                 metadata_refresh_lock: tokio::sync::Mutex::new(std::collections::HashSet::new()),
+                launching: Default::default(),
             };
 
             app.manage(app_state);
@@ -472,6 +473,7 @@ pub fn run() {
                     api.prevent_close();
                 } else {
                     crate::APP_EXITING.store(true, Ordering::SeqCst);
+                    process::monitor::flush_running_sessions(window.app_handle());
                     window.app_handle().exit(0);
                 }
             }
@@ -487,6 +489,7 @@ pub fn run() {
             commands::game::update_game_assets,
             commands::game::overwrite_playtime,
             commands::launcher::launch_game,
+            commands::launcher::get_running_games,
             commands::launcher::force_stop_game,
             commands::launcher::force_borderless,
             commands::launcher::toggle_run_as_admin,
@@ -500,8 +503,10 @@ pub fn run() {
             commands::metadata::read_image_base64,
             commands::metadata::read_audio_base64,
             commands::metadata::read_local_file_bytes,
+            commands::audio::get_track_info,
             commands::metadata::fetch_steam_app_details,
             commands::metadata::fetch_steam_reviews,
+            commands::metadata::fetch_steam_artwork,
             commands::metadata::fetch_global_achievement_percentages,
             commands::metadata::search_metadata_providers,
             commands::metadata::fetch_metadata_details,
@@ -518,10 +523,8 @@ pub fn run() {
             commands::scanner::scan_single_game,
             settings::commands::get_app_settings,
             settings::commands::update_app_settings,
-            settings::commands::detect_vodka_config,
             commands::folder::load_folders,
             commands::folder::save_folders,
-            tray::update_tray,
             tray::show_main_window,
             tray::quit_app,
             profile::get_profile,
@@ -531,6 +534,8 @@ pub fn run() {
             os_integration::toggle_os_integration,
             os_integration::create_all_shortcuts,
             os_integration::remove_all_shortcuts,
+            os_integration::get_game_icon,
+            os_integration::set_game_icon,
             achievement_watcher::watch_game_achievements,
             achievement_watcher::stop_game_achievement_watch,
             achievement_watcher::debug_fire_achievement,

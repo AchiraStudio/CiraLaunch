@@ -105,7 +105,7 @@ impl ImageCache {
         }
 
         // Cache miss -> Download
-        let bytes = reqwest::get(url).await?.bytes().await?;
+        let bytes = reqwest::get(url).await?.error_for_status()?.bytes().await?;
 
         if image_type == "logo" {
             std::fs::write(&save_path, bytes)?;

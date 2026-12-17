@@ -1,4 +1,5 @@
 pub mod achievements;
+pub mod audio;
 pub mod cleaner;
 pub mod folder;
 pub mod game;

@@ -13,7 +13,6 @@ import { useCollectionStore } from "../store/collectionStore";
 import { confirm } from "../store/confirmStore";
 import { launchGame, forceStopGame } from "../services/gameService";
 import { smartAudio } from "../services/SmartAudio";
-import { shortcutTarget } from "./useBackendBridge";
 import type { MenuItem } from "../store/menuStore";
 
 /** One place for everything you can do to a game, shared by Library, Home, Detail and the palette. */
@@ -33,15 +32,14 @@ export function useGameActions() {
 
     const createShortcuts = useCallback(async (g: Game) => {
         try {
-            await call("create_all_shortcuts", { gameId: g.id, title: g.title, exePath: shortcutTarget(g), installDir: g.install_dir || "" });
+            await call("create_all_shortcuts", { gameId: g.id });
             toast.success("Shortcuts created", { description: `${g.title} was added to your Desktop and Start Menu.` });
         } catch (e) { toast.error("Couldn't create shortcuts", { description: errMsg(e) }); }
     }, []);
 
     const removeShortcuts = useCallback(async (g: Game) => {
         try {
-            // The backend requires both gameId and title (the Edit dialog used to omit title and always failed)
-            await call("remove_all_shortcuts", { gameId: g.id, title: g.title });
+            await call("remove_all_shortcuts", { gameId: g.id });
             toast.success("Shortcuts removed", { description: `${g.title} shortcuts were cleared.` });
         } catch (e) { toast.error("Couldn't remove shortcuts", { description: errMsg(e) }); }
     }, []);
@@ -60,7 +58,7 @@ export function useGameActions() {
         });
         if (!ok) return false;
         try {
-            await call("remove_all_shortcuts", { gameId: g.id, title: g.title }).catch(() => { });
+            await call("remove_all_shortcuts", { gameId: g.id }).catch(() => { });
             await useGameStore.getState().removeGame(g.id);
             useCollectionStore.getState().forgetGame(g.id);
             toast.success("Game removed", { description: `${g.title} is no longer in your library.` });

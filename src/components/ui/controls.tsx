@@ -62,7 +62,7 @@ export function Field({
 }: { label?: ReactNode; hint?: ReactNode; children: ReactNode; className?: string }) {
     return (
         <div className={cn("space-y-1.5", className)}>
-            {label && <label className="block font-display text-[12px] font-semibold uppercase tracking-[0.12em] text-fg-soft">{label}</label>}
+            {label && <label className="block font-display text-[12px] font-semibold text-fg-soft">{label}</label>}
             {children}
             {hint && <p className="text-xs leading-relaxed text-fg-mute">{hint}</p>}
         </div>
@@ -97,7 +97,7 @@ export function TextArea({ className, mono, ...rest }: TextareaHTMLAttributes<HT
     );
 }
 
-/* ── Segmented control (Halo tactical tab bar) ────────────────────────────── */
+/* ── Segmented control  ────────────────────────────── */
 export function Segmented<T extends string>({
     value, options, onChange, size = "md",
 }: {
@@ -117,7 +117,7 @@ export function Segmented<T extends string>({
                         aria-selected={active}
                         onClick={() => onChange(o.value)}
                         className={cn(
-                            "inline-flex items-center gap-1.5 rounded-[1px] font-display font-semibold uppercase tracking-[0.11em] transition-[background-color,color] duration-150",
+                            "inline-flex items-center gap-1.5 rounded-[1px] font-display font-semibold transition-[background-color,color] duration-150",
                             size === "sm" ? "h-7 px-3 text-[12px]" : "h-8 px-4 text-[13px]",
                             active ? "bg-select-bg text-select-fg" : "text-fg-soft hover:bg-white/[0.06] hover:text-fg",
                         )}
@@ -147,7 +147,7 @@ export function Badge({
         <span
             title={title}
             className={cn(
-                "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-[0.09em]",
+                "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2 py-0.5 font-display text-[11px] font-semibold",
                 TONES[tone],
                 className,
             )}
@@ -162,7 +162,7 @@ export function Kbd({ children, inverted }: { children: ReactNode; inverted?: bo
     return (
         <kbd
             className={cn(
-                "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[2px] px-1 font-display text-[10px] font-bold uppercase tracking-[0.06em]",
+                "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[2px] px-1 font-display text-[10px] font-bold",
                 inverted
                     ? "bg-select-bg text-select-fg"
                     : "border border-line-strong bg-white/[0.08] text-fg-soft",
@@ -224,7 +224,7 @@ export function Card({ title, description, children, className, action }: {
             {(title || action) && (
                 <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-3.5">
                     <div>
-                        <h3 className="hud-title text-[14px] tracking-[0.12em]">{title}</h3>
+                        <h3 className="hud-title text-[14px]">{title}</h3>
                         {description && <p className="mt-0.5 text-[13px] text-fg-mute">{description}</p>}
                     </div>
                     {action}
@@ -242,7 +242,7 @@ export function EmptyState({
     return (
         <div className={cn("flex flex-col items-center justify-center px-6 py-16 text-center", className)}>
             <div className="hud-brackets mb-5 grid h-16 w-16 place-items-center rounded-[2px] border border-line-strong bg-white/[0.03] text-fg-soft">{icon}</div>
-            <h3 className="hud-title text-xl tracking-[0.1em]">{title}</h3>
+            <h3 className="hud-title text-xl">{title}</h3>
             {description && <p className="mt-2 max-w-md text-sm italic leading-relaxed text-fg-mute">{description}</p>}
             {actions && <div className="mt-6 flex flex-wrap items-center justify-center gap-3">{actions}</div>}
         </div>
@@ -264,7 +264,7 @@ export function Tooltip({
             <div
                 role="tooltip"
                 className={cn(
-                    "pointer-events-none absolute z-[300] whitespace-nowrap rounded-[2px] border border-line-strong bg-[#0a0f18]/95 px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-[0.1em] text-fg opacity-0 shadow-pop transition-opacity delay-200 duration-150 group-hover/tt:opacity-100",
+                    "pointer-events-none absolute z-[300] whitespace-nowrap rounded-[2px] border border-line-strong bg-[#0a0f18]/95 px-2.5 py-1 font-display text-[11px] font-semibold text-fg opacity-0 shadow-pop transition-opacity delay-200 duration-150 group-hover/tt:opacity-100",
                     pos,
                 )}
             >

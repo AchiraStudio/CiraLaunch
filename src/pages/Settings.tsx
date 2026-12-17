@@ -4,7 +4,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { toast } from "sonner";
 import {
     MonitorSmartphone, Paintbrush, Volume2, HardDrive, Key, Bell, ArrowUpCircle, FolderOpen, X, Play, Trophy, Rocket, Eye, EyeOff,
-    CheckCircle2, XCircle, RefreshCw, AlertOctagon, Zap, ExternalLink, Check, Shuffle, Gamepad2, Sparkles, Image as ImageIcon, Database,
+    CheckCircle2, XCircle, RefreshCw, AlertOctagon, Zap, ExternalLink, Check, Shuffle, Sparkles, Image as ImageIcon,
 } from "lucide-react";
 import { useSettingsStore, type AppSettings } from "../store/settingsStore";
 import { useUiStore } from "../store/uiStore";
@@ -16,7 +16,7 @@ import { smartAudio } from "../services/SmartAudio";
 import { timeAgo } from "../lib/format";
 import { TrackList } from "../components/settings/TrackList";
 import { Button } from "../components/ui/Button";
-import { Badge, Card, Segmented, SettingRow, Slider, Switch, TextInput } from "../components/ui/controls";
+import { Badge, Card, SettingRow, Slider, Switch, TextInput } from "../components/ui/controls";
 import { Spinner } from "../components/ui/Spinner";
 import { cn } from "../lib/utils";
 
@@ -25,7 +25,7 @@ const AUDIO_FILTER = [{ name: "Audio", extensions: ["mp3", "wav", "ogg", "flac",
 
 type TabId = "general" | "appearance" | "audio" | "downloads" | "integrations" | "overlay" | "updates";
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
-    { id: "general", label: "General & VODKA", icon: <MonitorSmartphone size={15} /> },
+    { id: "general", label: "General", icon: <MonitorSmartphone size={15} /> },
     { id: "appearance", label: "Appearance", icon: <Paintbrush size={15} /> },
     { id: "audio", label: "Audio", icon: <Volume2 size={15} /> },
     { id: "downloads", label: "Downloads", icon: <HardDrive size={15} /> },
@@ -121,27 +121,6 @@ export default function SettingsPage() {
         finally { setValidating(false); }
     };
 
-    const detectVodkaPaths = async () => {
-        try {
-            const res = await call<{ data_dir: string | null; cache_dir: string | null; config_found: boolean }>("detect_vodka_config");
-            if (!res.config_found) {
-                toast.info("No VODKA GUI config found", { description: "Checked %APPDATA%\\app.skuza.vodka\\launcher-config.json. VODKA will use its default %LOCALAPPDATA%\\larp paths." });
-                return;
-            }
-            const patch: Partial<AppSettings> = {};
-            if (res.data_dir) patch.vodka_data_dir = res.data_dir;
-            if (res.cache_dir) patch.vodka_cache_dir = res.cache_dir;
-            if (Object.keys(patch).length > 0) {
-                await set(patch);
-                toast.success("Imported VODKA paths", { description: "Save data and shader cache folders now match vodka-launcher.exe." });
-            } else {
-                toast.info("VODKA config found with default paths", { description: "No custom dataDir or cacheDir overrides were set." });
-            }
-        } catch (e) {
-            toast.error("Couldn't read VODKA config", { description: errMsg(e) });
-        }
-    };
-
     const fireTest = (formatType: string) =>
         call("debug_fire_achievement", { formatType }).then(() => toast.success(`Sent a ${formatType} test achievement`)).catch((e) => toast.error("Overlay test failed", { description: errMsg(e) }));
 
@@ -149,7 +128,7 @@ export default function SettingsPage() {
         <div className="h-full overflow-y-auto">
             <div className="mx-auto max-w-[1080px] px-8 pb-24 pt-14">
                 <header className="mb-6 border-b border-line pb-4">
-                    <h1 className="hud-title text-[26px] leading-none tracking-[0.12em]">Settings</h1>
+                    <h1 className="hud-title text-[26px] leading-none">Settings</h1>
                     <p className="mt-1.5 text-sm italic text-fg-mute">Configuration saves automatically.</p>
                 </header>
 
@@ -163,7 +142,7 @@ export default function SettingsPage() {
                                     onClick={() => setTab(t.id)}
                                     aria-current={active ? "page" : undefined}
                                     className={cn(
-                                        "relative flex h-10 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[2px] border px-3.5 font-display text-[13px] font-semibold uppercase tracking-[0.11em] transition-[background-color,border-color,color] duration-150",
+                                        "relative flex h-10 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[2px] border px-3.5 font-display text-[13px] font-semibold transition-[background-color,border-color,color] duration-150",
                                         active
                                             ? "border-select-bg bg-select-bg text-select-fg"
                                             : "border-transparent text-fg-soft hover:border-line hover:bg-white/[0.05] hover:text-fg",
@@ -197,91 +176,8 @@ export default function SettingsPage() {
                                 </SettingRow>
                             </Card>
 
-                            <Card
-                                title="VODKA (Xbox Series X|S)"
-                                description="Direct CLI launch via vodka.exe --execute. Automatically wires LARP runtime folders (dlss, streamline, mfg, fsr) next to vodka.exe."
-                                action={<Button size="sm" variant="secondary" icon={<Database size={13} />} onClick={() => void detectVodkaPaths()}>Detect GUI Paths</Button>}
-                            >
-                                <SettingRow stacked title="vodka.exe executable" description="Path to the core VODKA binary (bypasses vodka-launcher.exe completely).">
-                                    <PathField
-                                        icon={<Gamepad2 size={15} />}
-                                        value={settings.vodka_exe_path ?? ""}
-                                        onChange={(v) => set({ vodka_exe_path: v })}
-                                        placeholder="C:\VODKA\vodka.exe"
-                                        onBrowse={async () => { const r = await pick({ multiple: false, filters: [{ name: "Executable", extensions: ["exe"] }] }); if (typeof r === "string") set({ vodka_exe_path: r }); }}
-                                    />
-                                </SettingRow>
-                                <SettingRow title="Default console profile" description="Passed as --console series-s or series-x.">
-                                    <Segmented
-                                        size="sm"
-                                        value={settings.vodka_console || "series-s"}
-                                        onChange={(v) => set({ vodka_console: v })}
-                                        options={[
-                                            { value: "series-s", label: "Series S" },
-                                            { value: "series-x", label: "Series X" },
-                                        ]}
-                                    />
-                                </SettingRow>
-                                <SettingRow title="Shader prepare mode" description="Passed as --prepare-mode when launching.">
-                                    <Segmented
-                                        size="sm"
-                                        value={settings.vodka_prepare_mode || "balanced"}
-                                        onChange={(v) => set({ vodka_prepare_mode: v })}
-                                        options={[
-                                            { value: "fast", label: "Fast" },
-                                            { value: "balanced", label: "Balanced" },
-                                            { value: "full", label: "Full" },
-                                        ]}
-                                    />
-                                </SettingRow>
-                                <SettingRow title="Ultrawide mode" description="Sets LARP_ULTRAWIDE=1 and omits LARP_RESOLUTION.">
-                                    <Switch checked={!!settings.vodka_ultrawide} onChange={(v) => set({ vodka_ultrawide: v })} label="Ultrawide mode" />
-                                </SettingRow>
-                                <SettingRow title="Default resolution" description="Passed via LARP_RESOLUTION (ignored when Ultrawide is active).">
-                                    <select
-                                        value={settings.vodka_resolution || "1920x1080"}
-                                        disabled={!!settings.vodka_ultrawide}
-                                        onChange={(e) => set({ vodka_resolution: e.target.value })}
-                                        className="h-9 !py-0 text-[13px] disabled:opacity-45"
-                                    >
-                                        <option value="1280x720">1280×720</option>
-                                        <option value="1920x1080">1920×1080</option>
-                                        <option value="2560x1440">2560×1440</option>
-                                        <option value="3840x2160">3840×2160 (4K)</option>
-                                    </select>
-                                </SettingRow>
-                                <SettingRow title="Target frame rate" description="Passed via LARP_FRAME_RATE (press F9 in-game to verify active runtimes).">
-                                    <Segmented
-                                        size="sm"
-                                        value={String(settings.vodka_frame_rate || 60)}
-                                        onChange={(v) => set({ vodka_frame_rate: Number(v) })}
-                                        options={[
-                                            { value: "30", label: "30 FPS" },
-                                            { value: "60", label: "60 FPS" },
-                                            { value: "120", label: "120 FPS" },
-                                        ]}
-                                    />
-                                </SettingRow>
-                                <SettingRow stacked title="Data directory (LARP_DATA_DIR)" description="Leave empty to auto-read from %APPDATA%\\app.skuza.vodka\\launcher-config.json or VODKA defaults.">
-                                    <PathField
-                                        value={settings.vodka_data_dir ?? ""}
-                                        onChange={(v) => set({ vodka_data_dir: v })}
-                                        placeholder="Auto-detect (%LOCALAPPDATA%\larp\data)"
-                                        onBrowse={async () => { const r = await pick({ directory: true, multiple: false }); if (typeof r === "string") set({ vodka_data_dir: r }); }}
-                                    />
-                                </SettingRow>
-                                <SettingRow stacked title="Shader cache directory (LARP_CACHE_DIR)" description="Leave empty to auto-read from VODKA GUI launcher config.">
-                                    <PathField
-                                        value={settings.vodka_cache_dir ?? ""}
-                                        onChange={(v) => set({ vodka_cache_dir: v })}
-                                        placeholder="Auto-detect (%LOCALAPPDATA%\larp\cache)"
-                                        onBrowse={async () => { const r = await pick({ directory: true, multiple: false }); if (typeof r === "string") set({ vodka_cache_dir: r }); }}
-                                    />
-                                </SettingRow>
-                            </Card>
-
                             <section className="rounded-[3px] border border-danger/30 bg-danger/[0.05] p-5">
-                                <h3 className="hud-title flex items-center gap-2 text-sm tracking-[0.12em] text-danger"><AlertOctagon size={15} /> Danger zone</h3>
+                                <h3 className="hud-title flex items-center gap-2 text-sm text-danger"><AlertOctagon size={15} /> Danger zone</h3>
                                 <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
                                     <p className="max-w-lg text-[13px] leading-relaxed text-fg-mute">Erase the library database and image caches and return CiraLaunch to a clean slate. Your game files are not touched.</p>
                                     <Button variant="danger" onClick={() => setResetOpen(true)}>Factory reset…</Button>
@@ -300,7 +196,7 @@ export default function SettingsPage() {
                                                 {settings.accent_color === c.value && <Check size={16} className="text-white mix-blend-difference" />}
                                             </button>
                                         ))}
-                                        <label className="relative ml-1 grid h-9 cursor-pointer place-items-center rounded-[2px] border border-dashed border-line-strong px-3 font-display text-xs font-semibold uppercase tracking-[0.1em] text-fg-soft hover:border-white/45 hover:text-fg" title="Pick a custom colour">
+                                        <label className="relative ml-1 grid h-9 cursor-pointer place-items-center rounded-[2px] border border-dashed border-line-strong px-3 font-display text-xs font-semibold text-fg-soft hover:border-white/45 hover:text-fg" title="Pick a custom colour">
                                             Custom
                                             <input type="color" value={/^#[0-9a-f]{6}$/i.test(settings.accent_color) ? settings.accent_color : "#22d3ee"} onChange={(e) => set({ accent_color: e.target.value })} className="absolute inset-0 cursor-pointer opacity-0" />
                                         </label>
@@ -313,7 +209,7 @@ export default function SettingsPage() {
                                             return (
                                                 <button key={o.v} onClick={() => set({ steam_bg_pref: o.v })} aria-pressed={active}
                                                     className={cn("rounded-[2px] border p-4 text-left transition-colors", active ? "border-select-bg bg-select-bg text-select-fg" : "border-line hover:border-line-strong hover:bg-white/[0.04]")}>
-                                                    <div className={cn("font-display text-sm font-bold uppercase tracking-[0.1em]", active ? "text-select-fg" : "text-fg")}>{o.t}</div>
+                                                    <div className={cn("font-display text-sm font-bold", active ? "text-select-fg" : "text-fg")}>{o.t}</div>
                                                     <div className={cn("mt-0.5 text-xs", active ? "text-select-fg/70" : "text-fg-mute")}>{o.d}</div>
                                                 </button>
                                             );
@@ -332,12 +228,12 @@ export default function SettingsPage() {
                                     <Slider label="Music volume" value={settings.volume_bgm} onChange={(v) => set({ volume_bgm: v })} format={(v) => `${v}%`} />
                                 </SettingRow>
                             </Card>
-                            <Card title="Launcher playlist" description="Music that plays while you browse (games can override it).">
+                            <Card title="Launcher playlist" description="Music that plays in the launcher. With shuffle on, it takes turns with your games' soundtracks.">
                                 <SettingRow stacked title="Tracks">
                                     <TrackList paths={settings.launcher_bgm_paths} onChange={(p) => set({ launcher_bgm_paths: p })} emptyHint="No music yet. Add some tracks."
                                         onAdd={async () => { const r = await pick({ multiple: true, filters: AUDIO_FILTER }); if (Array.isArray(r)) { set({ launcher_bgm_paths: [...settings.launcher_bgm_paths, ...r] }); toast.success(`${r.length} track${r.length > 1 ? "s" : ""} added`); } }} />
                                 </SettingRow>
-                                <SettingRow title={<span className="inline-flex items-center gap-2"><Shuffle size={14} className="text-fg-mute" />Shuffle</span>}><Switch checked={settings.bgm_shuffle} onChange={(v) => set({ bgm_shuffle: v })} label="Shuffle" /></SettingRow>
+                                <SettingRow title={<span className="inline-flex items-center gap-2"><Shuffle size={14} className="text-fg-mute" />Shuffle</span>} description="Play in random order and mix in music from your games."><Switch checked={settings.bgm_shuffle} onChange={(v) => set({ bgm_shuffle: v })} label="Shuffle" /></SettingRow>
                                 <SettingRow title="Keep playing when unfocused" description="Otherwise music fades out when you switch to another window."><Switch checked={settings.bgm_play_unfocused} onChange={(v) => set({ bgm_play_unfocused: v })} label="Play unfocused" /></SettingRow>
                                 <SettingRow title="Keep playing in the tray"><Switch checked={settings.bgm_play_in_tray} onChange={(v) => set({ bgm_play_in_tray: v })} label="Play in tray" /></SettingRow>
                             </Card>
@@ -451,7 +347,7 @@ export default function SettingsPage() {
                                         <button key={o.id} onClick={() => void fireTest(o.id)} className="flex items-center gap-3 rounded-[2px] border border-line-strong bg-white/[0.02] p-4 text-left transition-colors hover:border-white/50 hover:bg-white/[0.06]">
                                             <span className="grid h-9 w-9 place-items-center rounded-[2px] bg-accent/14 text-accent"><Zap size={16} /></span>
                                             <span>
-                                                <span className="block font-display text-sm font-semibold uppercase tracking-[0.08em]">Test {o.name}</span>
+                                                <span className="block font-display text-sm font-semibold">Test {o.name}</span>
                                                 <span className="text-xs text-fg-mute">Send sample unlock</span>
                                             </span>
                                         </button>

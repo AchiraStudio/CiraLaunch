@@ -19,11 +19,11 @@ const TOKENS: Record<Rarity, {
     bgGlow: string;
     label: string;
 }> = {
-    common: { accent: "#10b981", bgGlow: "rgba(16, 185, 129, 0.15)", label: "COMMON" },
-    uncommon: { accent: "#3b82f6", bgGlow: "rgba(59, 130, 246, 0.15)", label: "UNCOMMON" },
-    rare: { accent: "#8b5cf6", bgGlow: "rgba(139, 92, 246, 0.15)", label: "RARE" },
-    very_rare: { accent: "#f59e0b", bgGlow: "rgba(245, 158, 11, 0.15)", label: "VERY RARE" },
-    ultra_rare: { accent: "#f43f5e", bgGlow: "rgba(244, 63, 94, 0.15)", label: "ULTRA RARE" },
+    common: { accent: "#10b981", bgGlow: "rgba(16, 185, 129, 0.15)", label: "Common" },
+    uncommon: { accent: "#3b82f6", bgGlow: "rgba(59, 130, 246, 0.15)", label: "Uncommon" },
+    rare: { accent: "#8b5cf6", bgGlow: "rgba(139, 92, 246, 0.15)", label: "Rare" },
+    very_rare: { accent: "#f59e0b", bgGlow: "rgba(245, 158, 11, 0.15)", label: "Very rare" },
+    ultra_rare: { accent: "#f43f5e", bgGlow: "rgba(244, 63, 94, 0.15)", label: "Ultra rare" },
 };
 
 function getRarity(achievement: AchievementPayload): Rarity {

@@ -69,8 +69,8 @@ export default function TrayMenu() {
                         <Gamepad2 size={16} />
                     </div>
                     <div>
-                        <h1 className="font-display text-sm font-bold uppercase tracking-[0.18em]">CiraLaunch</h1>
-                        <p className="font-display text-[10px] text-white/45 font-semibold uppercase tracking-[0.16em]">System Engine</p>
+                        <h1 className="font-display text-sm font-bold">CiraLaunch</h1>
+                        <p className="font-display text-[10px] text-white/45 font-semibold">Game launcher</p>
                     </div>
                 </div>
 
@@ -78,12 +78,12 @@ export default function TrayMenu() {
 
                     {/* ACTIVE GAMES */}
                     <div className="mb-4">
-                        <p className="px-3 py-2 text-[9px] font-black text-white/30 uppercase tracking-[0.2em]">Currently Running</p>
+                        <p className="px-3 py-2 text-[9px] font-black text-white/30">Running</p>
                         {activeGames.length === 0 ? (
-                            <div className="px-3 py-2 text-xs text-white/20 italic font-medium">No games active</div>
+                            <div className="px-3 py-2 text-xs text-white/20 italic font-medium">Nothing running</div>
                         ) : (
                             activeGames.map((game: any) => {
-                                const gameTitle = gamesById[game.gameId]?.title || "Unknown Game";
+                                const gameTitle = gamesById[game.gameId]?.title || "Unknown game";
 
                                 return (
                                     <button
@@ -103,7 +103,7 @@ export default function TrayMenu() {
 
                     {/* RECENT GAMES */}
                     <div className="mb-2">
-                        <p className="px-3 py-2 text-[9px] font-black text-white/30 uppercase tracking-[0.2em]">Recent Titles</p>
+                        <p className="px-3 py-2 text-[9px] font-black text-white/30">Recent games</p>
                         {recentGames.map((game: any) => {
                             const isRunning = activeGames.some((a: any) => a.gameId === game.id);
 
@@ -138,10 +138,10 @@ export default function TrayMenu() {
 
                 <div className="p-2 border-t border-white/5 bg-white/[0.02] shrink-0">
                     <button onClick={handleOpenMain} className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 text-left transition-colors text-xs font-bold text-white/70 hover:text-white">
-                        <Maximize size={14} /> Open Launcher
+                        <Maximize size={14} /> Open CiraLaunch
                     </button>
                     <button onClick={handleQuit} className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-red-500/10 text-left transition-colors text-xs font-bold text-white/70 hover:text-red-400">
-                        <Power size={14} /> Quit Engine
+                        <Power size={14} /> Quit CiraLaunch
                     </button>
                 </div>
             </div>

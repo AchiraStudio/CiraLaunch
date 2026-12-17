@@ -47,3 +47,12 @@ export const PROVIDER_LABEL: Record<string, string> = {
     igdb: "IGDB",
     rawg: "RAWG",
 };
+
+const sameName = (s: string) => s.replace(/[™®©]/g, "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+/** The Steam App ID of the game with exactly this name, if Steam has one. */
+export async function findSteamAppId(title: string): Promise<number | null> {
+    if (!title.trim()) return null;
+    const items = await searchMetadataProviders(title.replace(/[™®©]/g, ""), "steam").catch(() => []);
+    return items.find((i) => i.steam_app_id && sameName(i.title) === sameName(title))?.steam_app_id ?? null;
+}

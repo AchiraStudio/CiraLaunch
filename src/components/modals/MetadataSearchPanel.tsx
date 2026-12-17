@@ -123,7 +123,7 @@ export function MetadataSearchPanel({
                                 </div>
                                 <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-2">
-                                        <span className="truncate font-display text-[15px] font-semibold tracking-[0.04em] text-fg">{item.title}</span>
+                                        <span className="truncate font-display text-[15px] font-semibold text-fg">{item.title}</span>
                                         {year && <span className="shrink-0 font-mono text-[11px] text-fg-mute">{year}</span>}
                                     </div>
                                     <div className="mt-1 flex flex-wrap items-center gap-1.5">

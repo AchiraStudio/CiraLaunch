@@ -1,3 +1,4 @@
+use crate::metadata::steam_assets;
 use crate::settings::AppSettings;
 use anyhow::{anyhow, Result};
 use once_cell_or_lazy::IgdbTokenCache;
@@ -584,13 +585,19 @@ pub async fn search_steam_store(query: &str) -> Result<Vec<UniversalMetadataItem
     let json: serde_json::Value = res.json().await?;
     let items = json["items"].as_array().cloned().unwrap_or_default();
 
-    Ok(items
+    let found: Vec<(i64, &serde_json::Value)> = items
         .iter()
         .take(6)
-        .filter_map(|it| {
-            let id = it["id"].as_i64()?;
+        .filter_map(|it| Some((it["id"].as_i64()?, it)))
+        .collect();
+    let ids: Vec<i64> = found.iter().map(|(id, _)| *id).collect();
+    let mut artwork = steam_assets::lookup(&client, &ids).await;
+
+    Ok(found
+        .into_iter()
+        .filter_map(|(id, it)| {
             let title = it["name"].as_str()?.to_string();
-            let base = format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{}", id);
+            let art = artwork.remove(&id).unwrap_or_else(|| steam_assets::classic(id));
             Some(UniversalMetadataItem {
                 provider: "steam".to_string(),
                 external_id: id.to_string(),
@@ -603,9 +610,9 @@ pub async fn search_steam_store(query: &str) -> Result<Vec<UniversalMetadataItem
                 platforms: vec!["PC".to_string()],
                 rating: None,
                 metacritic_score: it["metascore"].as_str().and_then(|s| s.parse::<i32>().ok()),
-                cover_url: Some(format!("{}/library_600x900.jpg", base)),
-                background_url: Some(format!("{}/library_hero.jpg", base)),
-                logo_url: Some(format!("{}/logo_2x.png", base)),
+                cover_url: Some(art.cover),
+                background_url: Some(art.background),
+                logo_url: Some(art.logo),
                 steam_app_id: Some(id),
             })
         })
@@ -628,7 +635,10 @@ pub async fn fetch_steam_by_id(app_id: &str) -> Result<UniversalMetadataItem> {
     }
     let d = &entry["data"];
     let title = d["name"].as_str().unwrap_or("Unknown").to_string();
-    let base = format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{}", num_id);
+    let art = steam_assets::lookup(&client, &[num_id])
+        .await
+        .remove(&num_id)
+        .unwrap_or_else(|| steam_assets::classic(num_id));
     let genres = d["genres"]
         .as_array()
         .map(|arr| arr.iter().filter_map(|g| g["description"].as_str().map(str::to_string)).collect())
@@ -641,17 +651,19 @@ pub async fn fetch_steam_by_id(app_id: &str) -> Result<UniversalMetadataItem> {
         release_date: d["release_date"]["date"].as_str().map(str::to_string),
         developer: d["developers"].as_array().and_then(|a| a.first()).and_then(|v| v.as_str()).map(str::to_string),
         publisher: d["publishers"].as_array().and_then(|a| a.first()).and_then(|v| v.as_str()).map(str::to_string),
-        description: d["detailed_description"]
+        description: d["about_the_game"]
             .as_str()
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| d["detailed_description"].as_str())
             .or_else(|| d["short_description"].as_str())
             .map(str::to_string),
         genres,
         platforms: vec!["PC".to_string()],
         rating: None,
         metacritic_score: d["metacritic"]["score"].as_i64().map(|v| v as i32),
-        cover_url: Some(format!("{}/library_600x900.jpg", base)),
-        background_url: Some(format!("{}/library_hero.jpg", base)),
-        logo_url: Some(format!("{}/logo_2x.png", base)),
+        cover_url: Some(art.cover),
+        background_url: Some(art.background),
+        logo_url: Some(art.logo),
         steam_app_id: Some(num_id),
     })
 }

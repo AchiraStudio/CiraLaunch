@@ -113,6 +113,20 @@ pub async fn fetch_steam_app_details(app_id: String) -> Result<serde_json::Value
     Ok(json)
 }
 
+/// Cover, hero and logo addresses for a Steam game.
+#[tauri::command]
+pub async fn fetch_steam_artwork(app_id: u32) -> Result<crate::metadata::steam_assets::SteamArtwork, String> {
+    let id = i64::from(app_id);
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(crate::metadata::steam_assets::lookup(&client, &[id])
+        .await
+        .remove(&id)
+        .unwrap_or_else(|| crate::metadata::steam_assets::classic(id)))
+}
+
 #[tauri::command]
 pub async fn fetch_steam_reviews(app_id: String) -> Result<serde_json::Value, String> {
     let url = format!(

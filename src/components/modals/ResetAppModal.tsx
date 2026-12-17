@@ -7,7 +7,7 @@ import { Modal } from "../ui/Modal";
 import { Button } from "../ui/Button";
 import { TextInput } from "../ui/controls";
 
-const PHRASE = "FACTORY RESET";
+const PHRASE = "RESET";
 
 export function ResetAppModal() {
     const setOpen = useUiStore((s) => s.setResetOpen);

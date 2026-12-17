@@ -77,7 +77,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
         // Is a signing key + endpoint configured in this build?
         const configured = await call<boolean>("updater_configured").catch(() => true);
         if (!configured) {
-            set({ phase: "unsupported", unsupportedReason: "This build has no updater signing key yet. Run `npm run updater:keygen` once, then rebuild." });
+            set({ phase: "unsupported", unsupportedReason: "In-app updates are not available in this version. Download new versions from GitHub Releases." });
             return;
         }
 

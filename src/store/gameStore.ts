@@ -2,6 +2,8 @@ import { create } from "zustand";
 import type { Game } from "../types/game";
 import { call, errMsg } from "../lib/tauri";
 import { toast } from "sonner";
+import { fetchSteamMetadata, steamArtwork, steamToFields } from "../services/steamService";
+import { findSteamAppId } from "../services/metadataService";
 
 interface GameState {
     gamesById: Record<string, Game>;
@@ -88,9 +90,42 @@ export const useGameStore = create<GameState>((set, get) => ({
         if (get().isRefreshing[id]) return;
         set((s) => ({ isRefreshing: { ...s.isRefreshing, [id]: true } }));
         try {
+            // Picks up the App ID and save locations from the game's own files.
             await call("refresh_game_metadata", { gameId: id });
             await get().fetchGames();
-            toast.success("Metadata updated");
+            const game = get().gamesById[id];
+            if (!game) return;
+
+            const appId = game.steam_app_id ?? (await findSteamAppId(game.title));
+            if (!appId) {
+                toast.info("Not found on Steam", { description: "Add a Steam App ID in Edit details, or import details from another source there." });
+                return;
+            }
+            const data = await fetchSteamMetadata(String(appId));
+            const fields = steamToFields(data);
+            const updated: Game = {
+                ...game,
+                steam_app_id: appId,
+                description: fields.description || game.description,
+                developer: fields.developer || game.developer,
+                publisher: fields.publisher || game.publisher,
+                release_date: fields.releaseDate || game.release_date,
+                genre: fields.genre || game.genre,
+                metacritic_score: data.metacritic?.score ?? game.metacritic_score,
+            };
+            // Artwork the user chose is left alone.
+            if (!game.custom_cover) {
+                const art = await steamArtwork(appId, data.header_image);
+                const cache = (url: string, imageType: string) => call<string>("download_url_to_cache", { url, imageType }).catch(() => null);
+                const [cover, background, logo] = await Promise.all([cache(art.cover, "cover"), cache(art.background, "background"), cache(art.logo, "logo")]);
+                updated.cover_path = cover ?? game.cover_path;
+                updated.background_path = background ?? game.background_path;
+                updated.logo_path = logo ?? game.logo_path;
+            }
+            await call("update_game", { game: updated });
+            get().patchGame(id, updated);
+            setTimeout(() => void get().fetchGames(), 500);
+            toast.success("Details updated from Steam", { description: fields.title });
         } catch (e) {
             toast.error("Metadata refresh failed", { description: errMsg(e) });
         } finally {

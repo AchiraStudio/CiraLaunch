@@ -9,9 +9,8 @@ import { FirstLaunchModal } from "./components/modals/FirstLaunchModal";
 import { Spinner } from "./components/ui/Spinner";
 
 // Route-level code splitting: each page is fetched when first visited.
-// Secondary windows (tray menu, launch splash) are only parsed when their window is opened.
+// Secondary windows (the tray menu) are only parsed when their window is opened.
 const TrayMenu = lazy(() => import("./pages/TrayMenu"));
-const LaunchSplash = lazy(() => import("./LaunchSplash").then((m) => ({ default: m.LaunchSplash })));
 const Home = lazy(() => import("./pages/Home"));
 const LibraryPage = lazy(() => import("./pages/Library"));
 const GameDetail = lazy(() => import("./pages/GameDetail"));
@@ -51,6 +50,5 @@ function MainApp() {
 export default function App() {
     const label = isTauri() ? getCurrentWindow().label : "main";
     if (label === "tray") return <Suspense fallback={null}><TrayMenu /></Suspense>;
-    if (label.startsWith("splash")) return <Suspense fallback={null}><LaunchSplash /></Suspense>;
     return <MainApp />;
 }

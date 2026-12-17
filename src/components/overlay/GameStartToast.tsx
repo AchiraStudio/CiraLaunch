@@ -36,7 +36,7 @@ export default function GameStartToast({ payload, onDone }: Props) {
 
     const coverSrc = !imgError && payload.coverBase64 ? payload.coverBase64 : undefined;
 
-    const platform = (payload as any).platform ?? "System";
+    const platform = (payload as any).platform ?? "PC";
     const achDone = (payload as any).achievementsDone as number | undefined;
     const achTotal = (payload as any).achievementsTotal as number | undefined;
     const achPct = achDone != null && achTotal ? Math.round((achDone / achTotal) * 100) : undefined;
@@ -130,15 +130,15 @@ export default function GameStartToast({ payload, onDone }: Props) {
                             }} />
                             <span style={{
                                 fontFamily: "'JetBrains Mono','Fira Code',monospace",
-                                fontSize: 10, fontWeight: 700, letterSpacing: "0.2em", textTransform: "uppercase",
+                                fontSize: 10, fontWeight: 700, letterSpacing: "0.2em", 
                                 color: "rgba(34,211,238,0.85)",
                             }}>
-                                Game Initiated
+                                Now playing
                             </span>
                             <span style={{
                                 marginLeft: "auto",
                                 fontFamily: "'JetBrains Mono','Fira Code',monospace",
-                                fontSize: 8, letterSpacing: "0.15em", textTransform: "uppercase", fontWeight: 700,
+                                fontSize: 8, letterSpacing: "0.15em",  fontWeight: 700,
                                 color: "rgba(255,255,255,0.4)",
                                 background: "rgba(255,255,255,0.05)",
                                 border: "1px solid rgba(255,255,255,0.1)",
@@ -169,7 +169,7 @@ export default function GameStartToast({ payload, onDone }: Props) {
                                     <circle cx="5" cy="5" r="4" stroke="rgba(255,255,255,0.4)" strokeWidth="1" />
                                     <path d="M5 2.5V5l1.5 1" stroke="rgba(255,255,255,0.4)" strokeWidth="1" strokeLinecap="round" />
                                 </svg>
-                                Tracking Output
+                                Tracking playtime
                             </span>
                             {achPct != null && (
                                 <>
@@ -179,7 +179,7 @@ export default function GameStartToast({ payload, onDone }: Props) {
                                         fontSize: 10, color: "rgba(255,255,255,0.4)", fontWeight: 500,
                                         animation: "gs-reveal 0.4s ease-out 0.68s both",
                                     }}>
-                                        {achPct}% Archive
+                                        {achPct}% complete
                                     </span>
                                 </>
                             )}
@@ -201,7 +201,7 @@ export default function GameStartToast({ payload, onDone }: Props) {
                                     fontFamily: "'JetBrains Mono','Fira Code',monospace",
                                     fontSize: 9, color: "rgba(34,211,238,0.6)", whiteSpace: "nowrap", fontWeight: 700
                                 }}>
-                                    {achDone} / {achTotal} G
+                                    {achDone} / {achTotal}
                                 </span>
                             </div>
                         )}
