@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.3
+
+**Updating from 0.2.2:** download and run this installer once. Later versions install themselves.
+
+- Automatic updates: new versions download in the background and install silently when you quit, or after 10 minutes idle in the tray. Never while a game is running. Turn it off under Settings > Updates.
+- Add-on scripts: Lua scripts can supply achievements for games CiraLaunch cannot read itself (Settings > Add-ons).
+- Vodka achievements: unlocks, progress and icons from the Achievements mod, using the data folder set in Vodka.
+- Fixed: unlocked and total achievement counts now appear on Home and the library cards.
+
 ## 0.2.2
 
 **ChiraLauncher is now CiraLaunch.** This is the first public release since 0.1.7.1, so it also includes everything listed under 0.2.0.

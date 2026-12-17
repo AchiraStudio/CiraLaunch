@@ -1,5 +1,6 @@
 pub mod achievement_watcher;
 pub mod achievements;
+pub mod addons;
 pub mod commands;
 pub mod db;
 pub mod metadata;
@@ -127,6 +128,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::StagedUpdate::default())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
@@ -363,6 +365,14 @@ pub fn run() {
                 });
             }
 
+            match addons::addons_dir(app.handle()) {
+                Ok(dir) => {
+                    addons::install_bundled(&dir);
+                    addons::live::start(app.handle().clone(), dir);
+                }
+                Err(e) => log::warn!("[Addons] Unavailable: {}", e),
+            }
+
             let _ = app_settings; // suppress unused warning
 
             tauri::async_runtime::spawn(crate::db::writer::run_db_writer(db_path, db_rx));
@@ -472,15 +482,16 @@ pub fn run() {
                     let _ = window.hide();
                     api.prevent_close();
                 } else {
-                    crate::APP_EXITING.store(true, Ordering::SeqCst);
-                    process::monitor::flush_running_sessions(window.app_handle());
-                    window.app_handle().exit(0);
+                    updater::quit(window.app_handle());
                 }
             }
         })
         .invoke_handler(tauri::generate_handler![
             commands::greet,
             updater::updater_configured,
+            updater::stage_update,
+            updater::clear_staged_update,
+            updater::install_staged_update,
             commands::toggle_devtools,
             commands::game::get_all_games,
             commands::game::add_game,
@@ -511,6 +522,9 @@ pub fn run() {
             commands::metadata::search_metadata_providers,
             commands::metadata::fetch_metadata_details,
             commands::metadata::search_steamgriddb_artwork,
+            addons::list_addons,
+            addons::set_addon_enabled,
+            addons::import_addon,
             commands::achievements::get_achievements,
             commands::achievements::sync_game_achievements,
             commands::achievements::check_local_achievements,

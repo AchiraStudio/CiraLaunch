@@ -119,8 +119,6 @@ pub async fn show_main_window(app: tauri::AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn quit_app(app: tauri::AppHandle) -> Result<(), String> {
-    crate::APP_EXITING.store(true, std::sync::atomic::Ordering::SeqCst);
-    crate::process::monitor::flush_running_sessions(&app);
-    app.exit(0);
+    crate::updater::quit(&app);
     Ok(())
 }

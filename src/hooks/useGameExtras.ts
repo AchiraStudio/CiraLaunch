@@ -45,7 +45,7 @@ export function useGameExtras(game: Game | undefined, refreshKey: unknown = 0): 
         })().catch(() => !cancelled && setState((s) => ({ ...s, achievements: [], achievementsLoading: false })));
 
         return () => { cancelled = true; };
-    }, [id, appId, refreshKey]);
+    }, [id, appId, refreshKey, game?.achievements_unlocked, game?.achievements_total]);
 
     useEffect(() => {
         setState((s) => ({ ...s, details: null, reviews: null }));

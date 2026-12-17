@@ -41,9 +41,11 @@ const AchievementCard = memo(function AchievementCard({ a }: { a: Achievement })
             <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium text-fg">{hiddenLocked ? "Hidden achievement" : a.display_name}</div>
                 <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-fg-mute">{hiddenLocked ? "Keep playing to discover this one." : a.description}</p>
+                {!a.earned && !!a.progress && <ProgressBar value={a.progress} tone="accent" height={3} className="mt-2" />}
                 <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
                     <span className={cn("font-medium", tier.color)}>
-                        {tier.name}{a.global_percent !== null && ` · ${a.global_percent.toFixed(1)}%`}
+                        {a.global_percent !== null ? `${tier.name} · ${a.global_percent.toFixed(1)}%`
+                            : a.earned ? "Unlocked" : a.progress ? `In progress · ${Math.round(a.progress)}%` : "Locked"}
                     </span>
                     {a.earned && <span className="text-fg-mute">{fmtDate(a.earned_time)}</span>}
                 </div>

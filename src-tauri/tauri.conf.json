@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "CiraLaunch",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "identifier": "com.achira.cira-launch",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -40,7 +40,7 @@
       }
     },
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM2ODA1REVCNkY2ODQ1MzAKUldRd1JXaHY2MTJBeGs5WTFXUzBuL2NvaXdDMlJqcjVmL3dqVHZLc2NidHFTb3JKMWpvVThWNTAK",
       "endpoints": [
         "https://github.com/AchiraStudio/CiraLaunch/releases/latest/download/latest.json"
       ],

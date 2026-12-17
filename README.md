@@ -16,7 +16,7 @@ A personal game launcher built with Tauri, Rust, and React. CiraLaunch lets you 
 - **Borderless fullscreen helper** — One-click button to strip a game's window chrome and stretch it to fill the screen, with the overlay staying on top.
 - **Command palette** — Press `Ctrl+K` anywhere to jump to a game, a page or an action.
 - **Collections** — Group games your own way and filter the library by collection.
-- **In-app updates** — CiraLaunch checks GitHub Releases, shows the release notes and installs signed updates for you.
+- **In-app updates** — CiraLaunch checks GitHub Releases, shows the release notes and installs signed updates for you, silently if you like (Settings → Updates).
 - **Repack database** — Includes a searchable index of FitGirl repacks so you can quickly find where to grab a game.
 
 ---

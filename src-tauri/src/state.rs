@@ -68,6 +68,11 @@ pub enum GameDbWrite {
         game_id: String,
         steam_app_id: Option<u32>,
     },
+    UpdateAchievementCounts {
+        game_id: String,
+        unlocked: u32,
+        total: u32,
+    },
     UpdateStats {
         game_id: String,
         session_count: u32,

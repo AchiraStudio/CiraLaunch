@@ -36,6 +36,10 @@ pub async fn run_db_writer(db_path: PathBuf, mut rx: mpsc::UnboundedReceiver<DbW
                 "UPDATE games SET run_as_admin = ?1 WHERE id = ?2",
                 rusqlite::params![enabled as i32, game_id],
             ),
+            DbWrite::Game(GameDbWrite::UpdateAchievementCounts { game_id, unlocked, total }) => conn.execute(
+                "UPDATE games SET achievements_unlocked = ?1, achievements_total = ?2 WHERE id = ?3",
+                rusqlite::params![unlocked as i32, total as i32, game_id],
+            ),
             DbWrite::Game(GameDbWrite::UpdateStats { game_id, session_count, first_played, achievements_unlocked, achievements_total }) => conn.execute(
                 "UPDATE games SET session_count = ?1, first_played = IFNULL(?2, first_played), achievements_unlocked = ?3, achievements_total = ?4 WHERE id = ?5",
                 rusqlite::params![session_count as i32, first_played, achievements_unlocked as i32, achievements_total as i32, game_id],

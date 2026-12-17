@@ -5,6 +5,9 @@ import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { call, errMsg, isTauri } from "../lib/tauri";
 import { useUiStore } from "./uiStore";
+import { useProcessStore } from "./processStore";
+import { useMusicStore } from "../services/music";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 
 export type UpdatePhase =
     | "idle"
@@ -29,6 +32,10 @@ interface UpdateState {
     error: string | null;
     lastChecked: number | null;
     autoCheck: boolean;
+    /** Download new versions in the background and install them without asking. */
+    autoInstall: boolean;
+    /** Version already downloaded and waiting to be installed. */
+    staged: string | null;
     skippedVersion: string | null;
     /** Why updating is unavailable (shown in Settings), when phase === "unsupported". */
     unsupportedReason: string | null;
@@ -38,12 +45,14 @@ interface UpdateState {
     install: () => Promise<void>;
     skipVersion: () => void;
     setAutoCheck: (v: boolean) => void;
+    setAutoInstall: (v: boolean) => void;
 }
 
 const LS = {
     last: "update.lastChecked",
     skipped: "update.skipped",
     auto: "update.autoCheck",
+    autoInstall: "update.autoInstall",
 };
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k: string, v: string | null) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
@@ -53,6 +62,54 @@ let pending: Update | null = null;
 let timer: ReturnType<typeof setInterval> | undefined;
 
 const SIX_HOURS = 6 * 60 * 60 * 1000;
+const IDLE_BEFORE_INSTALL = 10 * 60 * 1000;
+
+/** True while CiraLaunch is hidden in the tray with no game, music or download going. */
+async function isIdle(): Promise<boolean> {
+    if (Object.keys(useProcessStore.getState().running).length || useMusicStore.getState().audible) return false;
+    if (await getCurrentWindow().isVisible()) return false;
+    const downloads = await call<{ status: string }[]>("get_http_downloads");
+    return !downloads.some((d) => d.status === "downloading" || d.status === "queued");
+}
+
+let idleTimer: ReturnType<typeof setInterval> | undefined;
+/** Installs a downloaded update once the app has been idle for a while. */
+function watchForIdle() {
+    let idleSince: number | null = null;
+    clearInterval(idleTimer);
+    idleTimer = setInterval(async () => {
+        if (!useUpdateStore.getState().staged || !(await isIdle().catch(() => false))) {
+            idleSince = null;
+            return;
+        }
+        idleSince ??= Date.now();
+        if (Date.now() - idleSince >= IDLE_BEFORE_INSTALL) {
+            clearInterval(idleTimer);
+            call("install_staged_update", { mode: "idle" }).catch((e) => console.warn("[updater] idle install failed:", errMsg(e)));
+        }
+    }, 30_000);
+}
+
+async function stage() {
+    const { skippedVersion, staged } = useUpdateStore.getState();
+    try {
+        const version = await call<string | null>("stage_update", { skip: skippedVersion });
+        useUpdateStore.setState({ staged: version });
+        if (!version) return;
+        watchForIdle();
+        if (version !== staged) {
+            toast(`Update ${version} downloaded`, { description: "It installs by itself when you quit CiraLaunch.", duration: 8000 });
+        }
+    } catch (e) {
+        console.warn("[updater] background download failed:", errMsg(e));
+    }
+}
+
+const clearStaged = () => {
+    useUpdateStore.setState({ staged: null });
+    clearInterval(idleTimer);
+    void call("clear_staged_update").catch(() => { });
+};
 
 export const useUpdateStore = create<UpdateState>((set, get) => ({
     phase: "idle",
@@ -64,6 +121,8 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     error: null,
     lastChecked: Number(read(LS.last)) || null,
     autoCheck: read(LS.auto) !== "0",
+    autoInstall: read(LS.autoInstall) !== "0",
+    staged: null,
     skippedVersion: read(LS.skipped),
     unsupportedReason: null,
 
@@ -85,8 +144,9 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
             setTimeout(() => void get().checkForUpdates({ silent: true }), 6000);
             clearInterval(timer);
             timer = setInterval(() => {
-                const { autoCheck, phase } = get();
-                if (autoCheck && (phase === "idle" || phase === "uptodate" || phase === "error")) void get().checkForUpdates({ silent: true });
+                const { autoCheck, phase, staged } = get();
+                // A staged update is re-checked too, so a newer release replaces it.
+                if (autoCheck && (phase === "idle" || phase === "uptodate" || phase === "error" || (phase === "available" && staged))) void get().checkForUpdates({ silent: true });
             }, SIX_HOURS);
         }
     },
@@ -114,6 +174,10 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
                 notes: update.body ?? null,
                 date: update.date ?? null,
             });
+            if (get().autoInstall && get().autoCheck && !skipped) {
+                void stage();
+                if (silent) return;
+            }
             if (!skipped || !silent) {
                 toast(`Update ${update.version} is available`, {
                     description: "A new version of CiraLaunch is ready to install.",
@@ -130,6 +194,11 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     },
 
     install: async () => {
+        if (get().staged && get().staged === get().version) {
+            set({ phase: "installing", error: null });
+            try { await call("install_staged_update", { mode: "now" }); return; }
+            catch (e) { console.warn("[updater] staged install failed, downloading again:", errMsg(e)); set({ staged: null }); }
+        }
         if (!pending) return;
         set({ phase: "downloading", error: null, progress: { downloaded: 0, total: null, speed: 0 } });
         let downloaded = 0;
@@ -170,13 +239,21 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
         if (!v) return;
         write(LS.skipped, v);
         set({ skippedVersion: v, phase: "uptodate" });
+        clearStaged();
         useUiStore.getState().setUpdateDialogOpen(false);
     },
 
     setAutoCheck: (v) => {
         write(LS.auto, v ? "1" : "0");
         set({ autoCheck: v });
-        if (!v) clearInterval(timer);
+        if (!v) { clearInterval(timer); clearStaged(); }
         else if (get().phase !== "unsupported") void get().init();
+    },
+
+    setAutoInstall: (v) => {
+        write(LS.autoInstall, v ? "1" : "0");
+        set({ autoInstall: v });
+        if (!v) clearStaged();
+        else if (get().version && get().phase === "available") void stage();
     },
 }));

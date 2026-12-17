@@ -42,6 +42,9 @@ pub struct Achievement {
     pub global_percent: Option<f32>,
     #[serde(default)]
     pub xp: u64,
+    /// Percent done for achievements that fill up over time.
+    #[serde(default)]
+    pub progress: Option<f32>,
 }
 
 // UPGRADED: display_name and description are now dynamic Values to handle localization objects
@@ -684,6 +687,7 @@ fn build_list(
                 icon_gray_path: resolve_icon(icon_base, &def.icon_gray),
                 global_percent: def.global_percent,
                 xp,
+                progress: None,
             }
         })
         .collect()
@@ -790,6 +794,7 @@ pub fn sync_achievements(
                 icon_gray_path: None,
                 global_percent: None,
                 xp: calculate_xp(None),
+                progress: None,
             })
             .collect()
     } else {

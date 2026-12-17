@@ -1,6 +1,6 @@
 [package]
 name = "ciralaunch"
-version = "0.2.2"
+version = "0.2.3"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2021"
@@ -35,6 +35,8 @@ path = "src/bin/stress_test.rs"
 tauri-build = { version = "2.0.0", features = [] }
 
 [dependencies]
+# Lua for user add-ons (built from source, so nothing extra to install).
+mlua = { version = "0.11", features = ["lua54", "vendored", "serialize"] }
 # Tauri core
 tauri = { version = "~2.12", features = ["protocol-asset", "tray-icon", "image-png", "devtools"] }
 tauri-plugin-dialog = "2"

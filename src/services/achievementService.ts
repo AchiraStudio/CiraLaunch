@@ -10,6 +10,7 @@ export interface Achievement {
     icon_path: string | null;
     icon_gray_path: string | null;
     global_percent: number | null;
+    progress?: number | null;
 }
 
 export async function getAchievements(gameId: string): Promise<Achievement[]> {

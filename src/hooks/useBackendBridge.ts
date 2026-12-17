@@ -56,6 +56,12 @@ export function useBackendBridge() {
                 useProcessStore.getState().setGameStopped(p.game_id);
                 useGameStore.getState().recordSession(p.game_id, p.elapsed_seconds);
             }),
+            on<{ game_id: string; unlocked: number; total: number }>("achievements-changed", (p) => {
+                useGameStore.setState((s) => {
+                    const g = s.gamesById[p.game_id];
+                    return g ? { gamesById: { ...s.gamesById, [p.game_id]: { ...g, achievements_unlocked: p.unlocked, achievements_total: p.total } } } : s;
+                });
+            }),
             on<string>("stop-game-requested", (id) => {
                 if (id) call("force_stop_game", { id }).catch(console.error);
             }),

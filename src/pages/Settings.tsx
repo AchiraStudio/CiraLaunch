@@ -4,8 +4,8 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { toast } from "sonner";
 import {
     MonitorSmartphone, Paintbrush, Volume2, HardDrive, Key, Bell, ArrowUpCircle, FolderOpen, X, Play, Trophy, Rocket, Eye, EyeOff,
-    CheckCircle2, XCircle, RefreshCw, AlertOctagon, Zap, ExternalLink, Check, Shuffle, Sparkles, Image as ImageIcon,
-} from "lucide-react";
+    CheckCircle2, XCircle, RefreshCw, AlertOctagon, Zap, ExternalLink, Check, Shuffle, Sparkles, Image as ImageIcon, Puzzle } from "lucide-react";
+import { AddonsPanel } from "../components/settings/AddonsPanel";
 import { useSettingsStore, type AppSettings } from "../store/settingsStore";
 import { useUiStore } from "../store/uiStore";
 import { useUpdateStore } from "../store/updateStore";
@@ -23,7 +23,7 @@ import { cn } from "../lib/utils";
 const REPO = "https://github.com/AchiraStudio/CiraLaunch";
 const AUDIO_FILTER = [{ name: "Audio", extensions: ["mp3", "wav", "ogg", "flac", "m4a"] }];
 
-type TabId = "general" | "appearance" | "audio" | "downloads" | "integrations" | "overlay" | "updates";
+type TabId = "general" | "appearance" | "audio" | "downloads" | "integrations" | "overlay" | "addons" | "updates";
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: "general", label: "General", icon: <MonitorSmartphone size={15} /> },
     { id: "appearance", label: "Appearance", icon: <Paintbrush size={15} /> },
@@ -31,6 +31,7 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: "downloads", label: "Downloads", icon: <HardDrive size={15} /> },
     { id: "integrations", label: "Metadata & APIs", icon: <Key size={15} /> },
     { id: "overlay", label: "Overlay", icon: <Bell size={15} /> },
+    { id: "addons", label: "Add-ons", icon: <Puzzle size={15} /> },
     { id: "updates", label: "Updates & about", icon: <ArrowUpCircle size={15} /> },
 ];
 
@@ -357,6 +358,8 @@ export default function SettingsPage() {
                             </Card>
                         )}
 
+                        {tab === "addons" && <AddonsPanel />}
+
                         {tab === "updates" && (<>
                             <Card title="CiraLaunch updates"
                                 action={update.phase === "available" ? <Badge tone="accent">v{update.version} available</Badge> : update.phase === "uptodate" ? <Badge tone="ok" icon={<Check size={12} />}>Up to date</Badge> : undefined}>
@@ -372,8 +375,11 @@ export default function SettingsPage() {
                                     )}
                                 </SettingRow>
                                 {update.phase === "error" && update.error && <div className="py-3 text-[13px] text-danger">Last check failed: {update.error}</div>}
-                                <SettingRow title="Check automatically" description="Look for a new version when the launcher starts and every few hours. You always choose when to install.">
+                                <SettingRow title="Check automatically" description="Look for a new version when the launcher starts and every few hours.">
                                     <Switch checked={update.autoCheck} onChange={update.setAutoCheck} disabled={update.phase === "unsupported"} label="Check automatically" />
+                                </SettingRow>
+                                <SettingRow title="Install automatically" description={update.staged ? `Version ${update.staged} is downloaded and installs when you quit CiraLaunch.` : "Install silently when you quit, or after 10 minutes in the tray with nothing running. Never during a game."}>
+                                    <Switch checked={update.autoInstall && update.autoCheck} onChange={update.setAutoInstall} disabled={update.phase === "unsupported" || !update.autoCheck} label="Install automatically" />
                                 </SettingRow>
                                 {update.skippedVersion && (
                                     <SettingRow title={`Skipped version ${update.skippedVersion}`} description="You chose to skip this release.">

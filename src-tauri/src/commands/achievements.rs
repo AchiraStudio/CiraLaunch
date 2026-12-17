@@ -6,6 +6,21 @@ use crate::state::AppState;
 use std::path::PathBuf;
 use tauri::State;
 
+/// Achievements from a user add-on, if one handles this game.
+async fn from_addon(
+    app: &tauri::AppHandle,
+    state: &AppState,
+    game: &crate::db::queries::Game,
+) -> Option<crate::addons::ScriptResult> {
+    let dir = crate::addons::addons_dir(app).ok()?;
+    let script_game = crate::addons::ScriptGame::from(game);
+    let (_, result) = tokio::task::spawn_blocking(move || crate::addons::find_for_game(&dir, &script_game))
+        .await
+        .ok()??;
+    crate::addons::save_progress(&state.db_tx, &game.id, &result.achievements);
+    Some(result)
+}
+
 #[derive(serde::Serialize)]
 pub struct SyncedAchievements {
     pub achievements: Vec<Achievement>,
@@ -27,6 +42,7 @@ pub struct AchievementDiagnostics {
 
 #[tauri::command]
 pub async fn get_achievements(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     game_id: String,
 ) -> Result<Vec<Achievement>, String> {
@@ -34,6 +50,10 @@ pub async fn get_achievements(
     let game = crate::db::queries::get_game_by_id(pool, &game_id)
         .map_err(|e| e.to_string())?
         .ok_or_else(|| format!("Game not found: {}", game_id))?;
+
+    if let Some(result) = from_addon(&app, &state, &game).await {
+        return Ok(result.achievements);
+    }
 
     if let Some(install_dir) = game.install_dir {
         let settings = crate::settings::get_settings(pool).unwrap_or_default();
@@ -57,6 +77,7 @@ pub async fn get_achievements(
 
         let (achievements, _) =
             sync_achievements(&game_id, &install_dir, db_app_id.as_deref(), &opts);
+        crate::addons::save_progress(&state.db_tx, &game_id, &achievements);
         Ok(achievements)
     } else {
         Ok(vec![])
@@ -65,6 +86,7 @@ pub async fn get_achievements(
 
 #[tauri::command]
 pub async fn sync_game_achievements(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     game_id: String,
 ) -> Result<SyncedAchievements, String> {
@@ -72,6 +94,10 @@ pub async fn sync_game_achievements(
     let game = crate::db::queries::get_game_by_id(pool, &game_id)
         .map_err(|e| e.to_string())?
         .ok_or_else(|| format!("Game not found: {}", game_id))?;
+
+    if let Some(result) = from_addon(&app, &state, &game).await {
+        return Ok(SyncedAchievements { achievements: result.achievements, from_cache: false });
+    }
 
     if let Some(install_dir) = game.install_dir {
         let settings = crate::settings::get_settings(pool).unwrap_or_default();
