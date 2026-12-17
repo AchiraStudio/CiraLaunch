@@ -4,7 +4,8 @@ use keyring::Entry;
 use tauri::{command, State};
 use uuid::Uuid;
 
-const KEYRING_SERVICE: &str = "ChiraLauncher";
+const KEYRING_SERVICE: &str = "CiraLaunch";
+const LEGACY_KEYRING_SERVICE: &str = "ChiraLauncher";
 
 #[command]
 pub async fn get_profile(state: State<'_, AppState>) -> Result<Option<UserProfile>, String> {
@@ -29,13 +30,19 @@ pub async fn get_profile(state: State<'_, AppState>) -> Result<Option<UserProfil
             public_key: row.get(8).unwrap_or(None),
         };
 
-        // Attempt to read from OS Keychain (takes precedence if available)
-        if let Ok(entry) = Entry::new(KEYRING_SERVICE, &p.id) {
-            if let Ok(secret) = entry.get_password() {
-                if !secret.is_empty() {
-                    p.private_key = Some(secret);
-                }
-            }
+        // Attempt to read from OS Keychain (takes precedence if available; falls back to legacy service name)
+        if let Some(secret) = Entry::new(KEYRING_SERVICE, &p.id)
+            .ok()
+            .and_then(|e| e.get_password().ok())
+            .filter(|s| !s.is_empty())
+            .or_else(|| {
+                Entry::new(LEGACY_KEYRING_SERVICE, &p.id)
+                    .ok()
+                    .and_then(|e| e.get_password().ok())
+                    .filter(|s| !s.is_empty())
+            })
+        {
+            p.private_key = Some(secret);
         }
 
         Ok(p)

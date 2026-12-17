@@ -71,40 +71,42 @@ export default function Downloads() {
 
     return (
         <div className="h-full overflow-y-auto">
-            <div className="mx-auto max-w-[1000px] space-y-5 px-8 pb-12 pt-8">
-                <header className="flex flex-wrap items-end justify-between gap-4">
+            <div className="mx-auto max-w-[1060px] space-y-5 px-8 pb-24 pt-14">
+                <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
                     <div>
-                        <h1 className="text-[26px] font-semibold tracking-tight">Downloads</h1>
-                        <p className="mt-0.5 text-sm text-fg-mute">{stats.active > 0 ? `${stats.active} active · ${formatBytes(stats.speed)}/s` : "Nothing downloading"}</p>
+                        <h1 className="hud-title text-[26px] leading-none tracking-[0.12em]">Downloads</h1>
+                        <p className="mt-1.5 font-mono text-xs tabular-nums text-fg-mute">
+                            {stats.active > 0 ? `${stats.active} active · ${formatBytes(stats.speed)}/s` : "Queue idle"}
+                        </p>
                     </div>
                     <div className="flex items-center gap-2.5">
-                        <div className="flex items-center gap-1 rounded-ctl border border-line bg-white/[0.03] py-0.5 pl-3 pr-0.5" title="Maximum simultaneous downloads">
-                            <Layers size={14} className="text-fg-mute" />
-                            <span className="mx-1.5 text-[13px] text-fg-soft">Parallel</span>
+                        <div className="flex items-center gap-1 rounded-[2px] border border-line-strong bg-white/[0.03] py-0.5 pl-3 pr-0.5" title="Maximum simultaneous downloads">
+                            <Layers size={13} className="text-fg-mute" />
+                            <span className="mx-1.5 font-display text-[12px] font-semibold uppercase tracking-[0.1em] text-fg-soft">Parallel</span>
                             <IconButton label="Fewer" size="sm" onClick={() => setConcurrent(maxConcurrent - 1)}><Minus size={13} /></IconButton>
-                            <span className="w-5 text-center text-sm font-medium tabular-nums">{maxConcurrent}</span>
+                            <span className="w-5 text-center font-mono text-sm font-semibold tabular-nums">{maxConcurrent}</span>
                             <IconButton label="More" size="sm" onClick={() => setConcurrent(maxConcurrent + 1)}><Plus size={13} /></IconButton>
                         </div>
-                        <Button variant="primary" icon={<Globe size={16} />} onClick={() => setAddOpen(true)}>Add links</Button>
+                        <Button variant="tactical" icon={<Globe size={15} />} onClick={() => setAddOpen(true)}>Add links</Button>
                     </div>
                 </header>
 
                 {downloads.length > 0 && (
-                    <div className="surface space-y-3.5 p-4">
+                    <div className="surface hud-brackets space-y-3.5 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="flex items-center gap-3 text-sm">
-                                <TrendingDown size={16} className="text-accent" />
-                                <span className="font-medium tabular-nums">{formatBytes(stats.speed)}/s</span>
+                                <TrendingDown size={15} className="text-accent" />
+                                <span className="font-mono font-semibold tabular-nums">{formatBytes(stats.speed)}/s</span>
                                 <span className="text-fg-mute">·</span>
-                                <span className="tabular-nums text-fg-soft">{stats.pct.toFixed(1)}% of active</span>
+                                <span className="font-mono text-xs tabular-nums text-fg-soft">{stats.pct.toFixed(1)}% of active</span>
                             </div>
                             <div className="flex items-center gap-2">
-                                <Button size="sm" variant="secondary" icon={<Pause size={14} />} disabled={!stats.running.length} onClick={() => void bulk("pause", stats.running)}>Pause all</Button>
-                                <Button size="sm" variant="secondary" icon={<Play size={14} />} disabled={!stats.resumable.length} onClick={() => void bulk("resume", stats.resumable)}>Resume all</Button>
-                                <Button size="sm" variant="ghost" icon={<Trash2 size={14} />} disabled={!stats.finished.length} onClick={() => void bulk("delete", stats.finished)}>Clear finished</Button>
+                                <Button size="sm" variant="secondary" icon={<Pause size={13} />} disabled={!stats.running.length} onClick={() => void bulk("pause", stats.running)}>Pause all</Button>
+                                <Button size="sm" variant="secondary" icon={<Play size={13} />} disabled={!stats.resumable.length} onClick={() => void bulk("resume", stats.resumable)}>Resume all</Button>
+                                <Button size="sm" variant="ghost" icon={<Trash2 size={13} />} disabled={!stats.finished.length} onClick={() => void bulk("delete", stats.finished)}>Clear finished</Button>
                             </div>
                         </div>
-                        <ProgressBar value={stats.pct} height={6} />
+                        <ProgressBar value={stats.pct} height={5} />
                     </div>
                 )}
 
@@ -122,12 +124,12 @@ export default function Downloads() {
                         <EmptyState
                             icon={<Activity size={26} />}
                             title={filter === "all" ? "No downloads" : `No ${filter} downloads`}
-                            description={filter === "all" ? "Paste direct or FuckingFast links and ChiraLauncher will queue, resume and group them for you." : undefined}
-                            actions={filter === "all" ? <Button variant="primary" icon={<Globe size={16} />} onClick={() => setAddOpen(true)}>Add links</Button> : undefined}
+                            description={filter === "all" ? "Paste direct or FuckingFast links and CiraLaunch will queue, resume, and group them for you." : undefined}
+                            actions={filter === "all" ? <Button variant="tactical" icon={<Globe size={15} />} onClick={() => setAddOpen(true)}>Add links</Button> : undefined}
                         />
                     </div>
                 ) : (
-                    <div className="space-y-3">
+                    <div className="space-y-2.5">
                         {groups.map((g) => g.kind === "folder" ? <FolderGroup key={g.key} name={g.name} files={g.files} /> : <DownloadRow key={g.key} item={g.item} />)}
                     </div>
                 )}

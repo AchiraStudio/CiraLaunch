@@ -6,7 +6,7 @@
 // PUBLIC key into src-tauri/tauri.conf.json (plugins.updater.pubkey). The PRIVATE key is
 // stored outside the repository and must never be committed or shared.
 //
-// Options: --out <path>   where to write the private key (default ~/.tauri/chiralauncher-updater.key)
+// Options: --out <path>   where to write the private key (default ~/.tauri/ciralaunch-updater.key)
 //          --force        overwrite an existing key (old releases can then no longer update!)
 //          --ci           don't prompt for a password (empty password)
 //          --no-write     don't touch tauri.conf.json (print the public key only)
@@ -22,7 +22,7 @@ const args = process.argv.slice(2);
 const has = (f) => args.includes(f);
 const val = (f, d) => (args.indexOf(f) >= 0 ? args[args.indexOf(f) + 1] : d);
 
-const keyPath = path.resolve(val("--out", path.join(os.homedir(), ".tauri", "chiralauncher-updater.key")));
+const keyPath = path.resolve(val("--out", path.join(os.homedir(), ".tauri", "ciralaunch-updater.key")));
 const pubPath = `${keyPath}.pub`;
 
 if (fs.existsSync(keyPath) && !has("--force")) {

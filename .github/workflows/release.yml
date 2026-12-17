@@ -42,7 +42,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: ChiraLauncher ${{ github.ref_name }}
+          releaseName: CiraLaunch ${{ github.ref_name }}
           releaseBody: See CHANGELOG.md for what's new in this version.
           releaseDraft: false
           prerelease: false

@@ -102,7 +102,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
             if (!update) {
                 pending = null;
                 set({ phase: "uptodate", lastChecked: now, version: null, notes: null });
-                if (!silent) toast.success("You're up to date", { description: `ChiraLauncher ${get().currentVersion} is the latest version.` });
+                if (!silent) toast.success("You're up to date", { description: `CiraLaunch ${get().currentVersion} is the latest version.` });
                 return;
             }
             pending = update;
@@ -116,7 +116,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
             });
             if (!skipped || !silent) {
                 toast(`Update ${update.version} is available`, {
-                    description: "A new version of ChiraLauncher is ready to install.",
+                    description: "A new version of CiraLaunch is ready to install.",
                     duration: 12000,
                     action: { label: "View", onClick: () => useUiStore.getState().setUpdateDialogOpen(true) },
                 });

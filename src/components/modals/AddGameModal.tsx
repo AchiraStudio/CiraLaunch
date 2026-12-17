@@ -5,9 +5,11 @@ import { FolderOpen, Gamepad2, Hash, Sparkles, ChevronLeft, Activity, CheckCircl
 import { useUiStore } from "../../store/uiStore";
 import { useGameStore } from "../../store/gameStore";
 import { call, errMsg } from "../../lib/tauri";
-import { fetchSteamMetadata, steamArtwork, steamToFields, type SteamAppDetails } from "../../services/steamService";
+import { fetchSteamMetadata, steamArtwork, steamToFields } from "../../services/steamService";
+import type { UniversalMetadataItem } from "../../services/metadataService";
 import type { ExecutionMethod, NewGame } from "../../types/game";
 import { ExecutionMethodSettings } from "../game/ExecutionMethodSettings";
+import { MetadataSearchPanel } from "./MetadataSearchPanel";
 import { Modal } from "../ui/Modal";
 import { Button } from "../ui/Button";
 import { Badge, Field, ProgressBar, TextInput } from "../ui/controls";
@@ -23,7 +25,22 @@ interface ScanResult {
     achievements_ini?: string; achievements_json?: string; achievements_xml?: string;
 }
 
-interface Meta { title: string; description: string; developer: string; publisher: string; releaseDate: string; genre: string; cover: string; background: string; logo: string }
+interface Meta {
+    sourceLabel: string;
+    title: string;
+    description: string;
+    developer: string;
+    publisher: string;
+    releaseDate: string;
+    genre: string;
+    cover: string;
+    background: string;
+    logo: string;
+    metacritic: number | null;
+    rating: number | null;
+    platforms: string | null;
+    steamAppId: number | null;
+}
 
 export function AddGameModal() {
     const setOpen = useUiStore((s) => s.setAddGameOpen);
@@ -41,33 +58,74 @@ export function AddGameModal() {
     const [appId, setAppId] = useState("");
     const [achPath, setAchPath] = useState<string | null>(null);
 
-    const [steam, setSteam] = useState<SteamAppDetails | null>(null);
     const [meta, setMeta] = useState<Meta | null>(null);
     const [applyMeta, setApplyMeta] = useState(true);
 
     const close = () => setOpen(false);
 
     const loadSteam = async (id: string, quiet = false) => {
-        if (!id.trim()) return;
+        if (!id.trim()) return false;
         setBusy("steam");
         try {
             const data = await fetchSteamMetadata(id.trim());
             const f = steamToFields(data);
             const art = steamArtwork(id.trim(), data.header_image);
-            setSteam(data);
-            setMeta({ title: f.title, description: f.description, developer: f.developer, publisher: f.publisher, releaseDate: f.releaseDate, genre: f.genre, cover: art.cover, background: art.background, logo: art.logo });
+            setMeta({
+                sourceLabel: "Steam",
+                title: f.title,
+                description: f.description,
+                developer: f.developer,
+                publisher: f.publisher,
+                releaseDate: f.releaseDate,
+                genre: f.genre,
+                cover: art.cover,
+                background: art.background,
+                logo: art.logo,
+                metacritic: data.metacritic?.score ?? null,
+                rating: null,
+                platforms: "PC",
+                steamAppId: parseInt(id.trim(), 10) || null,
+            });
             if (f.title) setTitle(f.title);
             return true;
         } catch {
-            if (!quiet) toast.error("Couldn't find that game on Steam", { description: "Check the App ID and try again." });
+            if (!quiet) toast.error("Couldn't find that game on Steam", { description: "Try searching by title on the next step." });
             return false;
         } finally { setBusy(""); }
+    };
+
+    const applyUniversalMeta = (item: UniversalMetadataItem) => {
+        setMeta({
+            sourceLabel: item.provider.toUpperCase(),
+            title: item.title,
+            description: item.description ?? "",
+            developer: item.developer ?? "",
+            publisher: item.publisher ?? "",
+            releaseDate: item.release_date ?? "",
+            genre: item.genres.join(", "),
+            cover: item.cover_url ?? "",
+            background: item.background_url ?? "",
+            logo: item.logo_url ?? "",
+            metacritic: item.metacritic_score,
+            rating: item.rating,
+            platforms: item.platforms.length ? item.platforms.join(", ") : null,
+            steamAppId: item.steam_app_id,
+        });
+        if (item.title) setTitle(item.title);
+        if (item.steam_app_id && !appId.trim()) setAppId(String(item.steam_app_id));
+        setApplyMeta(true);
     };
 
     const pick = async () => {
         const sel = await openDialog({ multiple: false, filters: [{ name: "Executables", extensions: ["exe"] }] }).catch(() => null);
         if (typeof sel !== "string") return;
         setExePath(sel); setBusy("scan"); setStep("details");
+        // Auto-detect Xbox Series X|S Scarlett binaries for VODKA execution
+        const lowerExe = sel.toLowerCase();
+        if (lowerExe.includes("scarlett") || lowerExe.endsWith("game_scarlett_master.exe")) {
+            setMethod("vodka");
+            setShowAdvanced(true);
+        }
         try {
             const r = await call<ScanResult>("scan_single_game", { path: sel });
             setExePath(r.executable_path); setTitle(r.guessed_title); setInstallDir(r.install_dir);
@@ -84,11 +142,11 @@ export function AddGameModal() {
     const next = async () => {
         if (step === "details") {
             if (!title.trim()) return toast.error("Give the game a title");
-            if (appId.trim() && !steam) await loadSteam(appId);
-            setStep(appId.trim() ? "metadata" : "confirm");
+            if (appId.trim() && !meta) await loadSteam(appId, true);
+            setStep("metadata");
         } else if (step === "metadata") setStep("confirm");
     };
-    const back = () => setStep((s) => (s === "confirm" ? (appId.trim() ? "metadata" : "details") : s === "metadata" ? "details" : "pick"));
+    const back = () => setStep((s) => (s === "confirm" ? "metadata" : s === "metadata" ? "details" : "pick"));
 
     const importGame = async () => {
         setBusy("import");
@@ -99,14 +157,16 @@ export function AddGameModal() {
             };
             const use = applyMeta && meta;
             const [cover, bg, logo] = use ? await Promise.all([cache(meta.cover, "cover"), cache(meta.background, "background"), cache(meta.logo, "logo")]) : [null, null, null];
+            const finalSteamId = appId.trim() ? parseInt(appId, 10) || null : (use ? meta.steamAppId : null);
             const game: NewGame = {
-                id: crypto.randomUUID(), title: title.trim(), executable_path: exePath, source: "manual",
+                id: crypto.randomUUID(), title: title.trim(), executable_path: exePath, source: method === "vodka" ? "xbox" : "manual",
                 added_at: new Date().toISOString(), is_favorite: false, run_as_admin: false,
                 cover_path: cover, background_path: bg, logo_path: logo,
                 description: use ? meta.description : null, developer: use ? meta.developer : null, publisher: use ? meta.publisher : null,
                 release_date: use ? meta.releaseDate : null, genre: use ? meta.genre : null,
-                install_dir: installDir, steam_app_id: appId.trim() ? parseInt(appId, 10) || null : null,
-                crack_type: crack, app_id: appId.trim() || null, manual_achievement_path: achPath,
+                metacritic_score: use ? meta.metacritic : null, rating: use ? meta.rating : null, platforms: use ? meta.platforms : null,
+                install_dir: installDir, steam_app_id: finalSteamId,
+                crack_type: crack, app_id: finalSteamId ? String(finalSteamId) : null, manual_achievement_path: achPath,
                 custom_bgm_paths: [], execution_method: method, launcher_path: launcherPath || null,
                 launch_args: launchArgs.trim() || null,
             };
@@ -118,20 +178,19 @@ export function AddGameModal() {
     };
 
     const idx = STEPS.indexOf(step);
-    const showMetaStep = !!appId.trim();
 
     return (
         <Modal
-            open onClose={() => busy !== "import" && close()} size="lg" icon={<Gamepad2 size={19} />}
+            open onClose={() => busy !== "import" && close()} size="lg" icon={<Gamepad2 size={18} />}
             title="Add a game" subtitle={`Step ${idx + 1} of ${STEPS.length} · ${STEP_LABEL[step]}`}
             footer={step === "pick" ? <><span /><Button variant="secondary" onClick={close}>Cancel</Button></> : (
                 <>
                     <Button variant="ghost" icon={<ChevronLeft size={15} />} onClick={back} disabled={busy !== ""}>Back</Button>
                     {step === "confirm" ? (
-                        <Button variant="primary" loading={busy === "import"} onClick={() => void importGame()}>Add to library</Button>
+                        <Button variant="tactical" loading={busy === "import"} onClick={() => void importGame()}>Add to library</Button>
                     ) : (
-                        <Button variant="primary" loading={busy === "steam"} disabled={busy === "scan"} onClick={() => void next()}>
-                            {step === "details" && !showMetaStep ? "Review" : "Continue"}
+                        <Button variant="tactical" loading={busy === "steam"} disabled={busy === "scan"} onClick={() => void next()}>
+                            Continue
                         </Button>
                     )}
                 </>
@@ -141,59 +200,72 @@ export function AddGameModal() {
 
             {step === "pick" && (
                 <div className="flex flex-col items-center gap-5 py-10 text-center">
-                    <div className="grid h-16 w-16 place-items-center rounded-2xl bg-accent/12 text-accent"><FolderOpen size={28} /></div>
+                    <div className="hud-brackets grid h-16 w-16 place-items-center rounded-[2px] border border-line-strong bg-white/[0.03] text-accent"><FolderOpen size={26} /></div>
                     <div className="max-w-sm">
-                        <h3 className="text-lg font-semibold">Pick the game's .exe</h3>
-                        <p className="mt-1.5 text-sm leading-relaxed text-fg-mute">We'll detect the title, Steam App ID, emulator and achievements automatically. To add many games at once, use <span className="text-fg-soft">Scan folder</span> instead.</p>
+                        <h3 className="hud-title text-lg tracking-[0.1em]">Pick the game's .exe</h3>
+                        <p className="mt-1.5 text-sm italic leading-relaxed text-fg-mute">Detects titles, Steam App IDs, Xbox Series Scarlett executables (VODKA), and achievement files automatically.</p>
                     </div>
-                    <Button variant="primary" size="lg" icon={<FolderOpen size={17} />} onClick={() => void pick()}>Choose executable</Button>
+                    <Button variant="tactical" size="lg" icon={<FolderOpen size={16} />} onClick={() => void pick()}>Choose executable</Button>
                 </div>
             )}
 
             {step === "details" && (busy === "scan" ? (
                 <div className="grid place-items-center gap-4 py-16 text-center">
-                    <Spinner size={30} className="text-accent" />
+                    <Spinner size={28} className="text-accent" />
                     <div><p className="font-medium">Analysing game files…</p><p className="mt-1 text-xs text-fg-mute">Detecting emulator, App ID and achievement files</p></div>
                 </div>
             ) : (
                 <div className="space-y-5">
-                    <div className="truncate rounded-ctl border border-line bg-black/20 px-3 py-2 font-mono text-xs text-fg-mute" title={exePath}>{exePath}</div>
+                    <div className="truncate rounded-[2px] border border-line bg-black/25 px-3 py-2 font-mono text-xs text-fg-mute" title={exePath}>{exePath}</div>
                     <Field label="Title"><TextInput data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Game title" icon={<Gamepad2 size={15} />} /></Field>
                     <div className="grid gap-4 sm:grid-cols-2">
-                        <Field label="Steam App ID" hint="Used for artwork, descriptions and achievements.">
-                            <TextInput mono icon={<Hash size={14} />} value={appId} onChange={(e) => { setAppId(e.target.value.replace(/\D/g, "")); setSteam(null); setMeta(null); }} placeholder="e.g. 1245620" />
+                        <Field label="Steam App ID (optional)" hint="Or search Steam / Xbox / IGDB / RAWG on the next step.">
+                            <TextInput mono icon={<Hash size={14} />} value={appId} onChange={(e) => { setAppId(e.target.value.replace(/\D/g, "")); setMeta(null); }} placeholder="e.g. 1245620" />
                         </Field>
                         <Field label="Launch arguments"><TextInput mono value={launchArgs} onChange={(e) => setLaunchArgs(e.target.value)} placeholder="-windowed -novid" /></Field>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <Badge tone={crack && crack !== "unknown" ? "ok" : "neutral"} icon={crack && crack !== "unknown" ? <CheckCircle2 size={11} /> : <Activity size={11} />}>Emulator: {crack ?? "unknown"}</Badge>
+                        {method === "vodka" && <Badge tone="accent">VODKA Xbox Series detected</Badge>}
                         {achPath && <Badge tone="warn">Achievements file found</Badge>}
                     </div>
                     <div>
-                        <button onClick={() => setShowAdvanced(!showAdvanced)} className="text-[13px] font-medium text-accent hover:underline">{showAdvanced ? "Hide" : "Show"} launch options</button>
-                        {showAdvanced && <div className="mt-3"><ExecutionMethodSettings executionMethod={method} setExecutionMethod={setMethod} launcherPath={launcherPath} setLauncherPath={setLauncherPath} /></div>}
+                        <button type="button" onClick={() => setShowAdvanced(!showAdvanced)} className="font-display text-[12px] font-semibold uppercase tracking-[0.12em] text-accent hover:underline">
+                            {showAdvanced ? "Hide" : "Show"} launch method & VODKA options
+                        </button>
+                        {showAdvanced && (
+                            <div className="mt-3">
+                                <ExecutionMethodSettings
+                                    executionMethod={method}
+                                    setExecutionMethod={setMethod}
+                                    launcherPath={launcherPath}
+                                    setLauncherPath={setLauncherPath}
+                                    launchArgs={launchArgs}
+                                    setLaunchArgs={setLaunchArgs}
+                                />
+                            </div>
+                        )}
                     </div>
                 </div>
             ))}
 
             {step === "metadata" && (busy === "steam" ? (
-                <div className="grid place-items-center gap-4 py-16"><Spinner size={30} className="text-accent" /><p className="font-medium">Contacting Steam…</p></div>
-            ) : !meta ? (
-                <div className="py-12 text-center text-sm text-fg-mute">
-                    <Globe size={26} className="mx-auto mb-3" />Couldn't load Steam data for App ID {appId}. You can still add the game without it.
-                    <div className="mt-4"><Button variant="secondary" onClick={() => void loadSteam(appId)}>Try again</Button></div>
-                </div>
-            ) : (
+                <div className="grid place-items-center gap-4 py-16"><Spinner size={28} className="text-accent" /><p className="font-medium">Fetching metadata…</p></div>
+            ) : meta ? (
                 <div className="space-y-5">
-                    <div className="flex items-center gap-3 rounded-xl border border-accent/25 bg-accent/[0.07] p-3.5">
-                        <Sparkles size={18} className="shrink-0 text-accent" />
-                        <div className="min-w-0 flex-1 text-[13px]"><div className="font-medium">Steam data found for {steam?.name}</div><div className="text-fg-mute">Artwork, description, developer and genres.</div></div>
-                        <Button size="sm" variant={applyMeta ? "primary" : "secondary"} onClick={() => setApplyMeta(!applyMeta)}>{applyMeta ? "Applying" : "Skipped"}</Button>
+                    <div className="flex items-center gap-3 rounded-[2px] border border-accent/35 bg-accent/[0.08] p-3.5">
+                        <Sparkles size={17} className="shrink-0 text-accent" />
+                        <div className="min-w-0 flex-1 text-[13px]">
+                            <div className="font-medium">{meta.sourceLabel} metadata matched for {meta.title}</div>
+                            <div className="text-fg-mute">Artwork, description, developer, genres{meta.steamAppId ? ` · Steam ID ${meta.steamAppId}` : ""}.</div>
+                        </div>
+                        <Button size="sm" variant="ghost" onClick={() => setMeta(null)}>Change</Button>
+                        <Button size="sm" variant={applyMeta ? "tactical" : "secondary"} onClick={() => setApplyMeta(!applyMeta)}>{applyMeta ? "Applying" : "Skipped"}</Button>
                     </div>
                     <div className={cn("grid grid-cols-[130px_1fr] gap-5 transition-opacity", !applyMeta && "pointer-events-none opacity-35")}>
-                        <img src={meta.cover} alt="Cover" className="aspect-[2/3] w-full rounded-lg border border-line object-cover" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+                        <img src={meta.cover} alt="Cover" className="aspect-[2/3] w-full rounded-[2px] border border-line object-cover" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
                         <div className="min-w-0 space-y-3">
-                            <img src={meta.background} alt="Background" className="h-28 w-full rounded-lg border border-line object-cover" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+                            <img src={meta.background} alt="Background" className="h-28 w-full rounded-[2px] border border-line object-cover" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
                             <dl className="space-y-1.5 text-[13px]">
                                 <div className="flex gap-3"><dt className="w-20 shrink-0 text-fg-mute">Developer</dt><dd className="truncate">{meta.developer || "-"}</dd></div>
                                 <div className="flex gap-3"><dt className="w-20 shrink-0 text-fg-mute">Genre</dt><dd className="truncate">{meta.genre || "-"}</dd></div>
@@ -202,15 +274,26 @@ export function AddGameModal() {
                         </div>
                     </div>
                 </div>
+            ) : (
+                <div className="space-y-4">
+                    <div className="flex items-center gap-2 text-sm text-fg-soft">
+                        <Globe size={15} className="text-accent" />
+                        <span>Search Steam, Xbox Store, IGDB, or RAWG to pull artwork and metadata (optional).</span>
+                    </div>
+                    <MetadataSearchPanel initialQuery={title} onSelect={applyUniversalMeta} />
+                </div>
             ))}
 
             {step === "confirm" && (
                 <div className="space-y-5 py-2 text-center">
-                    <div className="relative mx-auto h-56 w-[150px] overflow-hidden rounded-xl border border-line-strong bg-raised shadow-pop">
+                    <div className="hud-brackets relative mx-auto h-56 w-[150px] overflow-hidden rounded-[2px] border border-line-strong bg-raised shadow-pop">
                         {applyMeta && meta?.cover ? <img src={meta.cover} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-fg-mute"><Gamepad2 size={34} /></div>}
                     </div>
-                    <div><h3 className="text-xl font-semibold">{title}</h3><p className="mx-auto mt-1 max-w-md truncate font-mono text-xs text-fg-mute" title={exePath}>{exePath}</p></div>
-                    <p className="text-[13px] text-fg-mute">Desktop and Start Menu shortcuts will be created for you.</p>
+                    <div>
+                        <h3 className="hud-title text-xl tracking-[0.08em]">{title}</h3>
+                        <p className="mx-auto mt-1 max-w-md truncate font-mono text-xs text-fg-mute" title={exePath}>{exePath}</p>
+                    </div>
+                    <p className="text-[13px] italic text-fg-mute">Desktop and Start Menu shortcuts will be created for you.</p>
                 </div>
             )}
         </Modal>

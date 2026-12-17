@@ -92,7 +92,7 @@ export function initDevConsoleInterceptor() {
         }
     });
 
-    useDevConsoleStore.getState().addLog("info", "System", "ChiraLauncher Developer Console Initialized. Hidden Shortcut: Alt+Shift+F2");
+    useDevConsoleStore.getState().addLog("info", "System", "CiraLaunch Developer Console Initialized. Hidden Shortcut: Alt+Shift+F2");
 }
 
 

@@ -14,14 +14,14 @@ export function Switch({
             disabled={disabled}
             onClick={() => onChange(!checked)}
             className={cn(
-                "relative h-[22px] w-10 shrink-0 rounded-full border transition-colors duration-200 disabled:opacity-45",
-                checked ? "border-accent bg-accent" : "border-line-strong bg-white/10",
+                "relative h-[22px] w-10 shrink-0 rounded-[2px] border transition-[background-color,border-color] duration-150 ease-[var(--ease-out)] disabled:opacity-45",
+                checked ? "border-accent bg-accent" : "border-line-strong bg-white/[0.07]",
             )}
         >
             <span
                 className={cn(
-                    "absolute top-[2px] h-4 w-4 rounded-full shadow transition-all duration-200",
-                    checked ? "left-[20px] bg-accent-fg" : "left-[2px] bg-white",
+                    "absolute left-[2px] top-[2px] h-4 w-4 rounded-[1px] shadow transition-transform duration-150 ease-[var(--ease-out)]",
+                    checked ? "translate-x-[18px] bg-accent-fg" : "translate-x-0 bg-white",
                 )}
             />
         </button>
@@ -46,8 +46,8 @@ export function Slider({
                 step={step}
                 value={value}
                 onChange={(e) => onChange(Number(e.target.value))}
-                className="slider h-1.5 w-full cursor-pointer appearance-none rounded-full outline-none"
-                style={{ background: `linear-gradient(90deg, var(--color-accent) ${pct}%, rgb(255 255 255 / 0.1) ${pct}%)` }}
+                className="slider h-1.5 w-full cursor-pointer appearance-none rounded-[1px] outline-none"
+                style={{ background: `linear-gradient(90deg, var(--color-accent) ${pct}%, rgb(255 255 255 / 0.12) ${pct}%)` }}
             />
             <span className="w-16 shrink-0 text-right font-mono text-xs tabular-nums text-fg-soft">
                 {format ? format(value) : value}
@@ -62,7 +62,7 @@ export function Field({
 }: { label?: ReactNode; hint?: ReactNode; children: ReactNode; className?: string }) {
     return (
         <div className={cn("space-y-1.5", className)}>
-            {label && <label className="block text-[13px] font-medium text-fg-soft">{label}</label>}
+            {label && <label className="block font-display text-[12px] font-semibold uppercase tracking-[0.12em] text-fg-soft">{label}</label>}
             {children}
             {hint && <p className="text-xs leading-relaxed text-fg-mute">{hint}</p>}
         </div>
@@ -70,7 +70,7 @@ export function Field({
 }
 
 const inputBase =
-    "w-full rounded-ctl border border-line-strong bg-raised px-3 text-sm text-fg outline-none transition-colors placeholder:text-fg-mute hover:border-white/25 focus:border-accent/70 focus:bg-overlay disabled:opacity-50";
+    "w-full rounded-[2px] border border-line-strong bg-raised/90 px-3 text-sm text-fg outline-none transition-[border-color,background-color] duration-150 placeholder:text-fg-mute hover:border-white/35 focus:border-white/75 focus:bg-overlay disabled:opacity-50";
 
 export function TextInput({
     icon, mono, className, ...rest
@@ -97,7 +97,7 @@ export function TextArea({ className, mono, ...rest }: TextareaHTMLAttributes<HT
     );
 }
 
-/* ── Segmented control ────────────────────────────────────────────────────── */
+/* ── Segmented control (Halo tactical tab bar) ────────────────────────────── */
 export function Segmented<T extends string>({
     value, options, onChange, size = "md",
 }: {
@@ -107,34 +107,37 @@ export function Segmented<T extends string>({
     size?: "sm" | "md";
 }) {
     return (
-        <div role="tablist" className="inline-flex rounded-ctl border border-line bg-black/25 p-0.5">
-            {options.map((o) => (
-                <button
-                    key={o.value}
-                    role="tab"
-                    aria-selected={value === o.value}
-                    onClick={() => onChange(o.value)}
-                    className={cn(
-                        "inline-flex items-center gap-1.5 rounded-[8px] font-medium transition-colors",
-                        size === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3.5 text-[13px]",
-                        value === o.value ? "bg-white/[0.11] text-fg shadow-sm" : "text-fg-mute hover:text-fg-soft",
-                    )}
-                >
-                    {o.icon}
-                    {o.label}
-                </button>
-            ))}
+        <div role="tablist" className="inline-flex rounded-[2px] border border-line-strong bg-black/35 p-0.5">
+            {options.map((o) => {
+                const active = value === o.value;
+                return (
+                    <button
+                        key={o.value}
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => onChange(o.value)}
+                        className={cn(
+                            "inline-flex items-center gap-1.5 rounded-[1px] font-display font-semibold uppercase tracking-[0.11em] transition-[background-color,color] duration-150",
+                            size === "sm" ? "h-7 px-3 text-[12px]" : "h-8 px-4 text-[13px]",
+                            active ? "bg-select-bg text-select-fg" : "text-fg-soft hover:bg-white/[0.06] hover:text-fg",
+                        )}
+                    >
+                        {o.icon}
+                        {o.label}
+                    </button>
+                );
+            })}
         </div>
     );
 }
 
 /* ── Badge / Kbd ──────────────────────────────────────────────────────────── */
 const TONES = {
-    neutral: "bg-white/[0.07] text-fg-soft border-line",
-    accent: "bg-accent/15 text-accent border-accent/25",
-    ok: "bg-ok/12 text-ok border-ok/25",
-    warn: "bg-warn/12 text-warn border-warn/25",
-    danger: "bg-danger/12 text-danger border-danger/25",
+    neutral: "bg-white/[0.06] text-fg-soft border-line-strong",
+    accent: "bg-accent/14 text-accent border-accent/35",
+    ok: "bg-ok/12 text-ok border-ok/35",
+    warn: "bg-warn/12 text-warn border-warn/35",
+    danger: "bg-danger/12 text-danger border-danger/35",
 } as const;
 
 export function Badge({
@@ -143,7 +146,11 @@ export function Badge({
     return (
         <span
             title={title}
-            className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium", TONES[tone], className)}
+            className={cn(
+                "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-[0.09em]",
+                TONES[tone],
+                className,
+            )}
         >
             {icon}
             {children}
@@ -151,9 +158,16 @@ export function Badge({
     );
 }
 
-export function Kbd({ children }: { children: ReactNode }) {
+export function Kbd({ children, inverted }: { children: ReactNode; inverted?: boolean }) {
     return (
-        <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-line-strong bg-white/[0.06] px-1.5 font-mono text-[10.5px] text-fg-soft">
+        <kbd
+            className={cn(
+                "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[2px] px-1 font-display text-[10px] font-bold uppercase tracking-[0.06em]",
+                inverted
+                    ? "bg-select-bg text-select-fg"
+                    : "border border-line-strong bg-white/[0.08] text-fg-soft",
+            )}
+        >
             {children}
         </kbd>
     );
@@ -161,12 +175,12 @@ export function Kbd({ children }: { children: ReactNode }) {
 
 /* ── Progress ─────────────────────────────────────────────────────────────── */
 export function ProgressBar({
-    value, tone = "accent", indeterminate, className, height = 6,
+    value, tone = "accent", indeterminate, className, height = 5,
 }: { value?: number; tone?: "accent" | "ok" | "warn" | "danger"; indeterminate?: boolean; className?: string; height?: number }) {
     const fill = { accent: "bg-accent", ok: "bg-ok", warn: "bg-warn", danger: "bg-danger" }[tone];
     return (
         <div
-            className={cn("relative w-full overflow-hidden rounded-full bg-white/[0.08]", className)}
+            className={cn("relative w-full overflow-hidden rounded-[1px] bg-white/[0.09]", className)}
             style={{ height }}
             role="progressbar"
             aria-valuenow={indeterminate ? undefined : Math.round(value ?? 0)}
@@ -174,11 +188,11 @@ export function ProgressBar({
             aria-valuemax={100}
         >
             {indeterminate ? (
-                <div className={cn("absolute inset-y-0 w-1/3 rounded-full", fill)} style={{ animation: "indeterminate 1.3s ease-in-out infinite" }} />
+                <div className={cn("absolute inset-y-0 w-1/3 rounded-[1px]", fill)} style={{ animation: "indeterminate 1.3s ease-in-out infinite" }} />
             ) : (
                 // transform instead of width: stays on the compositor, no layout per tick
                 <div
-                    className={cn("h-full w-full origin-left rounded-full transition-transform duration-500 ease-out", fill)}
+                    className={cn("h-full w-full origin-left rounded-[1px] transition-transform duration-300 ease-[var(--ease-out)]", fill)}
                     style={{ transform: `scaleX(${Math.max(0, Math.min(100, value ?? 0)) / 100})` }}
                 />
             )}
@@ -208,9 +222,9 @@ export function Card({ title, description, children, className, action }: {
     return (
         <section className={cn("surface", className)}>
             {(title || action) && (
-                <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+                <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-3.5">
                     <div>
-                        <h3 className="text-sm font-semibold text-fg">{title}</h3>
+                        <h3 className="hud-title text-[14px] tracking-[0.12em]">{title}</h3>
                         {description && <p className="mt-0.5 text-[13px] text-fg-mute">{description}</p>}
                     </div>
                     {action}
@@ -227,9 +241,9 @@ export function EmptyState({
 }: { icon: ReactNode; title: string; description?: ReactNode; actions?: ReactNode; className?: string }) {
     return (
         <div className={cn("flex flex-col items-center justify-center px-6 py-16 text-center", className)}>
-            <div className="mb-5 grid h-16 w-16 place-items-center rounded-2xl border border-line bg-white/[0.03] text-fg-mute">{icon}</div>
-            <h3 className="text-lg font-semibold text-fg">{title}</h3>
-            {description && <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-fg-mute">{description}</p>}
+            <div className="hud-brackets mb-5 grid h-16 w-16 place-items-center rounded-[2px] border border-line-strong bg-white/[0.03] text-fg-soft">{icon}</div>
+            <h3 className="hud-title text-xl tracking-[0.1em]">{title}</h3>
+            {description && <p className="mt-2 max-w-md text-sm italic leading-relaxed text-fg-mute">{description}</p>}
             {actions && <div className="mt-6 flex flex-wrap items-center justify-center gap-3">{actions}</div>}
         </div>
     );
@@ -241,8 +255,8 @@ export function Tooltip({
 }: { label: ReactNode; children: ReactNode; side?: "right" | "top" | "bottom" }) {
     const pos = {
         right: "left-[calc(100%+10px)] top-1/2 -translate-y-1/2",
-        top: "bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2",
-        bottom: "top-[calc(100%+8px)] left-1/2 -translate-x-1/2",
+        top: "bottom-[calc(100%+10px)] left-1/2 -translate-x-1/2",
+        bottom: "top-[calc(100%+10px)] left-1/2 -translate-x-1/2",
     }[side];
     return (
         <div className="group/tt relative">
@@ -250,7 +264,7 @@ export function Tooltip({
             <div
                 role="tooltip"
                 className={cn(
-                    "pointer-events-none absolute z-[300] whitespace-nowrap rounded-md border border-line-strong bg-overlay px-2 py-1 text-xs font-medium text-fg opacity-0 shadow-pop transition-opacity delay-300 duration-150 group-hover/tt:opacity-100",
+                    "pointer-events-none absolute z-[300] whitespace-nowrap rounded-[2px] border border-line-strong bg-[#0a0f18]/95 px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-[0.1em] text-fg opacity-0 shadow-pop transition-opacity delay-200 duration-150 group-hover/tt:opacity-100",
                     pos,
                 )}
             >

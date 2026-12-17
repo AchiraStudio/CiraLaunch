@@ -12,6 +12,19 @@ export interface AppSettings {
     auto_launch_on_boot: boolean;
     minimize_to_tray: boolean;
     steam_api_key: string;
+    rawg_api_key: string;
+    igdb_client_id: string;
+    igdb_client_secret: string;
+    steamgriddb_api_key: string;
+
+    vodka_exe_path: string;
+    vodka_console: string;
+    vodka_prepare_mode: string;
+    vodka_resolution: string;
+    vodka_frame_rate: number;
+    vodka_ultrawide: boolean;
+    vodka_data_dir: string;
+    vodka_cache_dir: string;
 
     launcher_bgm_path: string;
     default_ach_sound_path: string;

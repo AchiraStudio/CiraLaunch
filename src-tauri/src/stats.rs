@@ -16,6 +16,11 @@ pub struct GameStats {
 
 fn stats_dir() -> PathBuf {
     let drive = std::env::var("SYSTEMDRIVE").unwrap_or_else(|_| "C:".into());
+    PathBuf::from(format!(r"{}\Users\Public\Documents\CiraLaunch\stats", drive))
+}
+
+fn legacy_stats_dir() -> PathBuf {
+    let drive = std::env::var("SYSTEMDRIVE").unwrap_or_else(|_| "C:".into());
     PathBuf::from(format!(r"{}\Users\Public\Documents\ChiraLauncher\stats", drive))
 }
 
@@ -34,8 +39,9 @@ pub fn save_game_stats(stats: &GameStats) -> std::io::Result<()> {
 
 /// Load stats directly from the single app_{game_id}.json file.
 pub fn load_game_stats(game_id: &str) -> Option<GameStats> {
-    let dir = stats_dir();
-    let path = dir.join(format!("app_{}.json", game_id));
+    let file_name = format!("app_{}.json", game_id);
+    let primary = stats_dir().join(&file_name);
+    let path = if primary.exists() { primary } else { legacy_stats_dir().join(&file_name) };
     std::fs::read_to_string(path).ok()
         .and_then(|s| serde_json::from_str(&s).ok())
 }

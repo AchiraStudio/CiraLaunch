@@ -2,7 +2,7 @@ use rusqlite::Connection;
 
 fn main() {
     let app_data = std::env::var("APPDATA").unwrap();
-    let db_path = format!(r"{}\com.achira.chira-launcher\data.db", app_data);
+    let db_path = format!(r"{}\com.achira.cira-launch\data.db", app_data);
 
     let conn = Connection::open(&db_path).unwrap();
 

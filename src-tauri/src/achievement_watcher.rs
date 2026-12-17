@@ -1010,7 +1010,7 @@ pub fn debug_fire_achievement(app: AppHandle, format_type: String) -> Result<(),
     let payload = AchievementUnlockedPayload {
         api_name: format!("TEST_{}", format_type.to_uppercase()),
         display_name: format!("Test — {}", format_type),
-        game_title: "ChiraLauncher Test".to_string(),
+        game_title: "CiraLaunch Test".to_string(),
         description: "Mock achievement for overlay testing.".to_string(),
         icon: None,
         icon_gray: None,

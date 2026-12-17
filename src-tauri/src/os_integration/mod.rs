@@ -34,7 +34,7 @@ fn sanitize_filename(s: &str) -> String {
 
 fn get_start_menu_dir() -> Option<PathBuf> {
     dirs::data_dir().map(|mut d| {
-        d.push("Microsoft\\Windows\\Start Menu\\Programs\\Chira Launcher");
+        d.push("Microsoft\\Windows\\Start Menu\\Programs\\CiraLaunch");
         d
     })
 }
@@ -89,7 +89,7 @@ fn write_shortcut(lnk_path: &PathBuf, info: &OsIntegrationInfo) -> Result<()> {
 
 fn register_uninstall_info(info: &OsIntegrationInfo) -> Result<()> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let key_name = format!("ChiraLauncher_{}", info.game_id);
+    let key_name = format!("CiraLaunch_{}", info.game_id);
     let subkey_path = format!("{}\\{}", UNINSTALL_REG_PATH, key_name);
 
     let (key, _) = hkcu.create_subkey(&subkey_path)?;
@@ -100,12 +100,12 @@ fn register_uninstall_info(info: &OsIntegrationInfo) -> Result<()> {
     key.set_value("DisplayName", &info.title)?;
     key.set_value("UninstallString", &uninstall_cmd)?;
     key.set_value("DisplayIcon", &current_exe.to_string_lossy().to_string())?;
-    key.set_value("Publisher", &"ChiraLauncher")?;
+    key.set_value("Publisher", &"CiraLaunch")?;
     key.set_value("EstimatedSize", &(info.size_kb as u32))?;
     key.set_value("NoModify", &1u32)?;
     key.set_value("NoRepair", &1u32)?;
     key.set_value("DisplayVersion", &"1.0.0")?;
-    key.set_value("URLInfoAbout", &"https://github.com/achirastudios/Chira-Launcher")?;
+    key.set_value("URLInfoAbout", &"https://github.com/AchiraStudio/CiraLaunch")?;
 
     Ok(())
 }
@@ -124,9 +124,11 @@ pub fn remove_os_integration(game_id: &str, title: &str) -> Result<()> {
         if url_title.exists() {
             fs::remove_file(&url_title).ok();
         }
-        let by_id = desktop.join(format!("chiralauncher_{}.lnk", game_id));
-        if by_id.exists() {
-            fs::remove_file(&by_id).ok();
+        for prefix in ["ciralaunch_", "chiralauncher_"] {
+            let by_id = desktop.join(format!("{}{}.lnk", prefix, game_id));
+            if by_id.exists() {
+                fs::remove_file(&by_id).ok();
+            }
         }
     }
 
@@ -143,9 +145,11 @@ pub fn remove_os_integration(game_id: &str, title: &str) -> Result<()> {
     }
 
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let key_name = format!("ChiraLauncher_{}", game_id);
-    let uninstall_key_path = format!("{}\\{}", UNINSTALL_REG_PATH, key_name);
-    hkcu.delete_subkey_all(&uninstall_key_path).ok();
+    for prefix in ["CiraLaunch_", "ChiraLauncher_"] {
+        let key_name = format!("{}{}", prefix, game_id);
+        let uninstall_key_path = format!("{}\\{}", UNINSTALL_REG_PATH, key_name);
+        hkcu.delete_subkey_all(&uninstall_key_path).ok();
+    }
 
     Ok(())
 }
@@ -168,8 +172,10 @@ fn remove_os_integration_single(info: &OsIntegrationInfo, integration_type: &str
                 if path.exists() { let _ = fs::remove_file(path); }
                 let url_path = desktop.join(format!("{}.url", sanitize_filename(&info.title)));
                 if url_path.exists() { let _ = fs::remove_file(url_path); }
-                let by_id = desktop.join(format!("chiralauncher_{}.lnk", info.game_id));
-                if by_id.exists() { let _ = fs::remove_file(by_id); }
+                for prefix in ["ciralaunch_", "chiralauncher_"] {
+                    let by_id = desktop.join(format!("{}{}.lnk", prefix, info.game_id));
+                    if by_id.exists() { let _ = fs::remove_file(by_id); }
+                }
             }
         },
         "start_menu" => {
@@ -180,12 +186,14 @@ fn remove_os_integration_single(info: &OsIntegrationInfo, integration_type: &str
         },
         "registry" => {
             let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-            let key_name = format!("ChiraLauncher_{}", info.game_id);
-            let path = format!("{}\\{}", UNINSTALL_REG_PATH, key_name);
-            if let Ok(uninstall_key) = hkcu.open_subkey_with_flags(UNINSTALL_REG_PATH, KEY_ALL_ACCESS) {
-                let _ = uninstall_key.delete_subkey(&key_name);
+            for prefix in ["CiraLaunch_", "ChiraLauncher_"] {
+                let key_name = format!("{}{}", prefix, info.game_id);
+                let path = format!("{}\\{}", UNINSTALL_REG_PATH, key_name);
+                if let Ok(uninstall_key) = hkcu.open_subkey_with_flags(UNINSTALL_REG_PATH, KEY_ALL_ACCESS) {
+                    let _ = uninstall_key.delete_subkey(&key_name);
+                }
+                hkcu.delete_subkey_all(&path).ok();
             }
-            hkcu.delete_subkey_all(&path).ok();
         },
         _ => {}
     }
@@ -318,7 +326,7 @@ fn find_game_icon(exe_path: &str, install_dir: &str, game_id: &str) -> Option<St
     
     if std::path::Path::new(exe_path).exists() {
         if let Some(app_data) = dirs::data_local_dir() {
-            let icon_dir = app_data.join("ChiraLauncher").join("Icons");
+            let icon_dir = app_data.join("CiraLaunch").join("Icons");
             if fs::create_dir_all(&icon_dir).is_ok() {
                 let cached_icon = icon_dir.join(format!("{}.ico", game_id));
                 if cached_icon.exists() {
@@ -423,8 +431,10 @@ unsafe fn save_hicon_to_ico_file(hicon: HICON, out_path: &std::path::Path) -> an
 
 pub fn cleanup_game_icon_cache(game_id: &str) {
     if let Some(dir) = dirs::data_local_dir() {
-        let ico = dir.join("ChiraLauncher").join("Icons").join(format!("{}.ico", game_id));
-        if ico.exists() { std::fs::remove_file(ico).ok(); }
+        for dir_name in ["CiraLaunch", "ChiraLauncher"] {
+            let ico = dir.join(dir_name).join("Icons").join(format!("{}.ico", game_id));
+            if ico.exists() { std::fs::remove_file(ico).ok(); }
+        }
     }
 }
 
@@ -433,7 +443,7 @@ pub fn set_launcher_aumid() {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
     
-    let wide: Vec<u16> = std::ffi::OsStr::new("ChiraLauncher.Host")
+    let wide: Vec<u16> = std::ffi::OsStr::new("CiraLaunch.Host")
         .encode_wide()
         .chain(std::iter::once(0))
         .collect();
@@ -458,7 +468,7 @@ pub fn create_all_shortcuts(game_id: String, title: String, exe_path: String, in
                 Prop3=19,11\n\
                 [InternetShortcut]\n\
                 IDList=\n\
-                URL=chiralauncher://launch/{}\n\
+                URL=ciralaunch://launch/{}\n\
                 IconIndex=0\n\
                 IconFile={}\n",
                 game_id, exe_path
@@ -466,9 +476,9 @@ pub fn create_all_shortcuts(game_id: String, title: String, exe_path: String, in
             let _ = std::fs::write(&desktop_shortcut_path, content);
         }
 
-        // 2. Create Start Menu Shortcut (.lnk in "Chira Launcher" folder using native icon)
+        // 2. Create Start Menu Shortcut (.lnk in "CiraLaunch" folder using native icon)
         if let Some(mut start_menu) = dirs::data_dir() {
-            start_menu.push("Microsoft\\Windows\\Start Menu\\Programs\\Chira Launcher");
+            start_menu.push("Microsoft\\Windows\\Start Menu\\Programs\\CiraLaunch");
             if !start_menu.exists() {
                 let _ = std::fs::create_dir_all(&start_menu);
             }

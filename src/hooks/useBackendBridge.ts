@@ -16,7 +16,7 @@ import { launchGame } from "../services/gameService";
 import { smartAudio } from "../services/SmartAudio";
 import type { Game } from "../types/game";
 
-const LAUNCH_PREFIX = "chiralauncher://launch/";
+const LAUNCH_PREFIXES = ["ciralaunch://launch/", "chiralauncher://launch/"];
 
 /** Launcher-style games are started through their launcher, so shortcuts must point there. */
 export function shortcutTarget(g: Game): string {
@@ -25,7 +25,8 @@ export function shortcutTarget(g: Game): string {
 }
 
 function launchIdFrom(url: string): string | null {
-    return url.startsWith(LAUNCH_PREFIX) ? url.slice(LAUNCH_PREFIX.length).replace(/\/$/, "") : null;
+    const prefix = LAUNCH_PREFIXES.find((p) => url.startsWith(p));
+    return prefix ? url.slice(prefix.length).replace(/\/$/, "") : null;
 }
 
 /** Background launch from a desktop shortcut: show a small splash, then start the game. */

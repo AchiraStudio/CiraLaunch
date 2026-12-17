@@ -12,22 +12,22 @@ function luminance(hex: string): number {
 
 /**
  * Applies the user's accent colour to the whole app, and picks a readable
- * foreground (dark text on bright accents like yellow, white text otherwise).
+ * foreground (dark text on bright accents like cyan/amber, white text otherwise).
  */
 export function applyAccent(hex: string | undefined | null) {
-    const color = hex && /^#[0-9a-f]{6}$/i.test(hex) ? hex : "#3b82f6";
+    const color = hex && /^#[0-9a-f]{6}$/i.test(hex) ? hex : "#22d3ee";
     const root = document.documentElement.style;
     root.setProperty("--color-accent", color);
-    root.setProperty("--color-accent-fg", luminance(color) > 0.42 ? "#0a0c12" : "#ffffff");
+    root.setProperty("--color-accent-fg", luminance(color) > 0.42 ? "#070a10" : "#ffffff");
 }
 
 export const ACCENT_PRESETS = [
-    { name: "Azure", value: "#3b82f6" },
-    { name: "Cyan", value: "#06b6d4" },
-    { name: "Violet", value: "#8b5cf6" },
-    { name: "Rose", value: "#ec4899" },
+    { name: "Tactical Cyan", value: "#22d3ee" },
+    { name: "UNSC Azure", value: "#3b82f6" },
+    { name: "Spartan Amber", value: "#f59e0b" },
     { name: "Emerald", value: "#10b981" },
-    { name: "Amber", value: "#f59e0b" },
+    { name: "Plasma Violet", value: "#8b5cf6" },
     { name: "Crimson", value: "#ef4444" },
-    { name: "Slate", value: "#94a3b8" },
+    { name: "Rose", value: "#ec4899" },
+    { name: "Titanium", value: "#cbd5e1" },
 ] as const;

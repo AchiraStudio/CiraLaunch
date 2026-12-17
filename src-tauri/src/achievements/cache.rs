@@ -1,7 +1,7 @@
 /// Persistent achievement cache stored in the launcher's app data directory.
 ///
 /// File layout:
-///   {app_data}/ChiraLauncher/achievements/{game_id}.json
+///   {app_data}/CiraLaunch/achievements/{game_id}.json
 ///
 /// The cache stores the full `Achievement` list so the launcher can show
 /// correct unlock state even when the game-side INI has not been generated yet.
@@ -9,7 +9,15 @@ use super::Achievement;
 use std::path::PathBuf;
 
 fn cache_dir() -> PathBuf {
-    // Use APPDATA on Windows (%AppData%/ChiraLauncher/achievements/)
+    // Use APPDATA on Windows (%AppData%/CiraLaunch/achievements/)
+    std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("CiraLaunch")
+        .join("achievements")
+}
+
+fn legacy_cache_dir() -> PathBuf {
     std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
@@ -29,7 +37,16 @@ fn cache_path(game_id: &str) -> PathBuf {
 /// Load the cached achievement list for a game.
 /// Returns `None` if no cache exists or if it can't be parsed.
 pub fn load_cache(game_id: &str) -> Option<Vec<Achievement>> {
-    let path = cache_path(game_id);
+    let primary = cache_path(game_id);
+    let path = if primary.exists() {
+        primary
+    } else {
+        let safe_id: String = game_id
+            .chars()
+            .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+            .collect();
+        legacy_cache_dir().join(format!("{}.json", safe_id))
+    };
     let content = std::fs::read_to_string(&path).ok()?;
     serde_json::from_str(&content).ok()
 }

@@ -8,7 +8,7 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
 const buildType = process.argv[2]; // 'portable' or 'setup'
-const REPO = 'AchiraStudio/ChiraLauncher';
+const REPO = 'AchiraStudio/CiraLaunch';
 
 if (!['portable', 'setup'].includes(buildType)) {
     console.error('Usage: node scripts/distribute.js [portable|setup]');
@@ -30,13 +30,13 @@ const version = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), '
 /** Release notes for `version` from CHANGELOG.md (the section under its `## x.y.z` heading). */
 function readChangelog(v) {
     const file = path.join(rootDir, 'CHANGELOG.md');
-    if (!fs.existsSync(file)) return `ChiraLauncher ${v}`;
+    if (!fs.existsSync(file)) return `CiraLaunch ${v}`;
     const lines = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n').split('\n');
     const start = lines.findIndex((l) => new RegExp(`^##\\s*\\[?v?${v.replace(/\./g, '\\.')}\\]?(\\s|$)`).test(l));
-    if (start < 0) return `ChiraLauncher ${v}`;
+    if (start < 0) return `CiraLaunch ${v}`;
     let end = lines.findIndex((l, i) => i > start && /^##\s/.test(l));
     if (end < 0) end = lines.length;
-    return lines.slice(start + 1, end).join('\n').trim() || `ChiraLauncher ${v}`;
+    return lines.slice(start + 1, end).join('\n').trim() || `CiraLaunch ${v}`;
 }
 
 /** Signing is enabled when the Tauri signing key is available to this build. */
@@ -95,7 +95,7 @@ try {
         execSync('npx tauri build --no-bundle', { stdio: 'inherit', cwd: rootDir });
 
         const releaseDir = path.join(rootDir, 'src-tauri', 'target', 'release');
-        const exeName = 'chiralauncher.exe';
+        const exeName = 'ciralaunch.exe';
         const sourceExe = path.join(releaseDir, exeName);
 
         if (fs.existsSync(sourceExe)) {

@@ -1,4 +1,4 @@
-use chiralauncher_lib::metadata::{MetadataProvider, OfflineProvider};
+use ciralaunch_lib::metadata::{MetadataProvider, OfflineProvider};
 use std::sync::Arc;
 
 #[tokio::main]

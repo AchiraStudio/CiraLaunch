@@ -61,16 +61,16 @@ export default function TrayMenu() {
     };
 
     return (
-        <div className="h-screen w-screen p-3 flex flex-col bg-transparent select-none font-outfit text-white overflow-hidden">
-            <div className="flex-1 bg-[#0b0c13] border border-white/10 rounded-[1.5rem] shadow-[0_0_20px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden">
+        <div className="h-screen w-screen p-3 flex flex-col bg-transparent select-none text-white overflow-hidden">
+            <div className="hud-brackets flex-1 bg-[#0a0f18]/95 border border-white/15 rounded-[3px] shadow-[0_16px_40px_rgba(0,0,0,0.75)] flex flex-col overflow-hidden">
 
-                <div className="p-4 border-b border-white/5 flex items-center gap-3 bg-white/[0.02] shrink-0">
-                    <div className="w-8 h-8 rounded-xl bg-cyan-400/10 flex items-center justify-center text-cyan-400 shadow-inner">
+                <div className="p-4 border-b border-white/10 flex items-center gap-3 bg-white/[0.03] shrink-0">
+                    <div className="w-8 h-8 rounded-[2px] border border-accent/40 bg-accent/12 flex items-center justify-center text-accent">
                         <Gamepad2 size={16} />
                     </div>
                     <div>
-                        <h1 className="text-sm font-black uppercase tracking-widest">Chira Launcher</h1>
-                        <p className="text-[9px] text-white/40 font-bold uppercase tracking-widest">System Engine</p>
+                        <h1 className="font-display text-sm font-bold uppercase tracking-[0.18em]">CiraLaunch</h1>
+                        <p className="font-display text-[10px] text-white/45 font-semibold uppercase tracking-[0.16em]">System Engine</p>
                     </div>
                 </div>
 

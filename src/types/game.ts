@@ -3,7 +3,8 @@ export type ExecutionMethod =
     | "auto_launcher"
     | "manual_launcher"
     | "unreal_engine"
-    | "official_steam";
+    | "official_steam"
+    | "vodka";
 
 /**
  * Mirrors `db::queries::Game` in the Rust backend field-for-field.

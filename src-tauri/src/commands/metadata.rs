@@ -135,3 +135,38 @@ pub async fn fetch_global_achievement_percentages(
     let json: serde_json::Value = res.json().await.map_err(|e| e.to_string())?;
     Ok(json)
 }
+
+#[tauri::command]
+pub async fn search_metadata_providers(
+    query: String,
+    provider: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::metadata::online::UniversalMetadataItem>, String> {
+    let settings = crate::settings::get_settings(&state.read_pool).unwrap_or_default();
+    crate::metadata::online::search_universal(&query, &provider, &settings)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn fetch_metadata_details(
+    provider: String,
+    external_id: String,
+    state: State<'_, AppState>,
+) -> Result<crate::metadata::online::UniversalMetadataItem, String> {
+    let settings = crate::settings::get_settings(&state.read_pool).unwrap_or_default();
+    crate::metadata::online::fetch_universal_details(&provider, &external_id, &settings)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn search_steamgriddb_artwork(
+    title: String,
+    state: State<'_, AppState>,
+) -> Result<crate::metadata::online::SteamGridDbArtwork, String> {
+    let settings = crate::settings::get_settings(&state.read_pool).unwrap_or_default();
+    crate::metadata::online::fetch_steamgriddb_artwork(&title, &settings)
+        .await
+        .map_err(|e| e.to_string())
+}

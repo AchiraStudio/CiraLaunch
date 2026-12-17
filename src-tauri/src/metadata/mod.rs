@@ -1,5 +1,6 @@
 pub mod image_cache;
 pub mod offline;
+pub mod online;
 pub mod provider;
 
 pub use image_cache::ImageCache;

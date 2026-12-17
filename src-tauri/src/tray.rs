@@ -6,7 +6,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png")).unwrap()
     });
 
-    let tray = TrayIconBuilder::with_id("chira-tray")
+    let tray = TrayIconBuilder::with_id("cira-tray")
         .icon(icon)
         .on_tray_icon_event(|tray, event| {
             let app = tray.app_handle();

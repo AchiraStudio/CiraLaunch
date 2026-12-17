@@ -15,7 +15,7 @@ import { useCollectionStore } from "../store/collectionStore";
 import { openContextMenu } from "../store/menuStore";
 import { GameCard, GameRow } from "../components/game/GameCard";
 import { Button } from "../components/ui/Button";
-import { EmptyState, Segmented } from "../components/ui/controls";
+import { EmptyState, Kbd, Segmented } from "../components/ui/controls";
 import { confirm } from "../store/confirmStore";
 import { cn } from "../lib/utils";
 import type { Game } from "../types/game";
@@ -33,9 +33,9 @@ function SkeletonGrid() {
         <div className="grid gap-5 px-8 pt-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))" }}>
             {Array.from({ length: 12 }, (_, i) => (
                 <div key={i}>
-                    <div className="skeleton aspect-[2/3] rounded-xl" />
-                    <div className="skeleton mt-3 h-3.5 w-3/4 rounded" />
-                    <div className="skeleton mt-2 h-3 w-1/3 rounded" />
+                    <div className="skeleton aspect-[2/3] rounded-[2px]" />
+                    <div className="skeleton mt-3 h-3.5 w-3/4 rounded-[1px]" />
+                    <div className="skeleton mt-2 h-3 w-1/3 rounded-[1px]" />
                 </div>
             ))}
         </div>
@@ -157,32 +157,45 @@ export default function LibraryPage() {
         setRenaming(id);
     };
 
-    const chip = (id: string, label: React.ReactNode, count?: number) => (
-        <button
-            key={id}
-            onClick={() => setFilter(id)}
-            className={cn(
-                "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium transition-colors",
-                filter === id ? "border-accent/40 bg-accent/15 text-accent" : "border-line text-fg-soft hover:border-line-strong hover:bg-white/[0.05] hover:text-fg",
-            )}
-        >
-            {label}
-            {count !== undefined && <span className={cn("text-xs tabular-nums", filter === id ? "text-accent/70" : "text-fg-mute")}>{count}</span>}
-        </button>
-    );
+    // Halo top-bar style rectangular filter tab
+    const filterTab = (id: string, label: React.ReactNode, count?: number) => {
+        const active = filter === id;
+        return (
+            <button
+                key={id}
+                onClick={() => setFilter(id)}
+                className={cn(
+                    "inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-[2px] border px-3.5 font-display text-[12px] font-semibold uppercase tracking-[0.12em]",
+                    "transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97]",
+                    active
+                        ? "border-select-bg bg-select-bg text-select-fg"
+                        : "border-white/15 bg-white/[0.02] text-fg-soft hover:border-white/45 hover:bg-white/[0.06] hover:text-fg",
+                )}
+            >
+                {label}
+                {count !== undefined && (
+                    <span className={cn("font-mono text-[11px] tabular-nums", active ? "text-select-fg/65" : "text-fg-mute")}>
+                        {count}
+                    </span>
+                )}
+            </button>
+        );
+    };
 
     // ── empty library ──
     if (loaded && games.length === 0) {
         return (
-            <div className="grid h-full place-items-center">
+            <div className="grid h-full place-items-center pb-20">
                 <EmptyState
                     icon={<LibraryIcon size={28} />}
                     title="Your library is empty"
-                    description="Add a game by picking its executable, or point ChiraLauncher at a folder and let it find everything for you."
-                    actions={<>
-                        <Button variant="primary" size="lg" icon={<Plus size={18} />} onClick={() => setAddGameOpen(true)}>Add a game</Button>
-                        <Button variant="secondary" size="lg" icon={<FolderSearch size={18} />} onClick={() => setScannerOpen(true)}>Scan a folder</Button>
-                    </>}
+                    description="Add a game by picking its executable, or point CiraLaunch at a folder and let it detect everything for you."
+                    actions={
+                        <>
+                            <Button variant="tactical" size="lg" icon={<Plus size={17} />} onClick={() => setAddGameOpen(true)}>Add a game</Button>
+                            <Button variant="secondary" size="lg" icon={<FolderSearch size={17} />} onClick={() => setScannerOpen(true)}>Scan a folder</Button>
+                        </>
+                    }
                 />
             </div>
         );
@@ -190,67 +203,26 @@ export default function LibraryPage() {
 
     return (
         <div className="flex h-full flex-col">
-            <header className="shrink-0 space-y-4 px-8 pb-3 pt-7">
-                <div className="flex items-end justify-between gap-4">
-                    <div>
-                        <h1 className="text-[26px] font-semibold tracking-tight">Library</h1>
-                        <p className="mt-0.5 text-sm text-fg-mute">
-                            {visible.length === games.length ? `${games.length} games` : `${visible.length} of ${games.length} games`}
-                        </p>
+            <header className="shrink-0 space-y-4 border-b border-line px-8 pb-4 pt-14">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div className="flex items-baseline gap-3.5">
+                        <h1 className="hud-title text-[26px] leading-none tracking-[0.12em]">Library</h1>
+                        <span className="font-mono text-xs tabular-nums text-fg-mute">
+                            {visible.length === games.length ? `${games.length} titles` : `${visible.length} / ${games.length} titles`}
+                        </span>
                     </div>
                     <div className="flex items-center gap-2">
-                        <Button variant="secondary" icon={<FolderSearch size={16} />} onClick={() => setScannerOpen(true)}>Scan folder</Button>
-                        <Button variant="primary" icon={<Plus size={16} />} onClick={() => setAddGameOpen(true)}>Add game</Button>
+                        <Button variant="secondary" icon={<FolderSearch size={15} />} onClick={() => setScannerOpen(true)}>Scan folder</Button>
+                        <Button variant="tactical" icon={<Plus size={15} />} onClick={() => setAddGameOpen(true)}>Add game</Button>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                    <div className="relative w-full max-w-[340px] flex-1">
-                        <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-mute" />
-                        <input
-                            ref={searchRef}
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            onKeyDown={(e) => { if (e.key === "Escape") { setQuery(""); e.currentTarget.blur(); } }}
-                            placeholder="Filter by title, developer, genre…   ( / )"
-                            aria-label="Filter library"
-                            className="h-9 w-full rounded-ctl border border-line-strong bg-raised pl-9 pr-8 text-sm outline-none transition-colors placeholder:text-fg-mute focus:border-accent/70"
-                        />
-                        {query && (
-                            <button onClick={() => setQuery("")} aria-label="Clear filter" className="absolute right-2 top-1/2 grid h-5 w-5 -translate-y-1/2 place-items-center rounded text-fg-mute hover:text-fg">
-                                <X size={14} />
-                            </button>
-                        )}
-                    </div>
-
-                    <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sort games" className="h-9 !py-0 text-[13px]">
-                        {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => <option key={k} value={k}>{SORT_LABELS[k]}</option>)}
-                    </select>
-
-                    <Segmented
-                        value={view}
-                        onChange={setView}
-                        size="sm"
-                        options={[
-                            { value: "grid", label: <LayoutGrid size={14} aria-label="Grid view" /> },
-                            { value: "list", label: <List size={14} aria-label="List view" /> },
-                        ]}
-                    />
-                    {view === "grid" && (
-                        <input
-                            type="range" min={130} max={260} step={2} value={size}
-                            onChange={(e) => setSize(Number(e.target.value))}
-                            aria-label="Card size"
-                            className="h-1 w-24 cursor-pointer"
-                        />
-                    )}
-                </div>
-
-                <div className="no-scrollbar -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1">
-                    {chip("all", "All", counts.all)}
-                    {chip("favorites", <><Heart size={13} /> Favorites</>, counts.favorites)}
-                    {chip("recent", <><Clock size={13} /> Played</>)}
-                    {counts.running > 0 && chip("running", <><Play size={12} fill="currentColor" /> Running</>, counts.running)}
+                {/* Halo-inspired rectangular filter bar */}
+                <div className="no-scrollbar -mx-1 flex items-center gap-1.5 overflow-x-auto px-1">
+                    {filterTab("all", "All", counts.all)}
+                    {filterTab("favorites", <><Heart size={12} /> Favorites</>, counts.favorites)}
+                    {filterTab("recent", <><Clock size={12} /> Played</>)}
+                    {counts.running > 0 && filterTab("running", <><Play size={11} fill="currentColor" /> Running</>, counts.running)}
                     {collections.map((c) =>
                         renaming === c.id ? (
                             <input
@@ -260,7 +232,7 @@ export default function LibraryPage() {
                                 onFocus={(e) => e.currentTarget.select()}
                                 onBlur={(e) => { useCollectionStore.getState().rename(c.id, e.currentTarget.value); setRenaming(null); }}
                                 onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setRenaming(null); }}
-                                className="h-8 w-40 rounded-full border border-accent/50 bg-raised px-3.5 text-[13px] outline-none"
+                                className="h-8 w-40 rounded-[2px] border border-white/70 bg-raised px-3 text-[13px] outline-none"
                             />
                         ) : (
                             <span
@@ -279,17 +251,74 @@ export default function LibraryPage() {
                                     },
                                 ])}
                             >
-                                {chip(`c:${c.id}`, c.name, c.gameIds.length)}
+                                {filterTab(`c:${c.id}`, c.name, c.gameIds.length)}
                             </span>
                         ),
                     )}
-                    <button onClick={addCollection} className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-dashed border-line-strong px-3 text-[13px] text-fg-mute transition-colors hover:border-white/30 hover:text-fg">
+                    <button
+                        onClick={addCollection}
+                        className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-dashed border-line-strong px-3 font-display text-[12px] font-semibold uppercase tracking-[0.11em] text-fg-mute transition-colors hover:border-white/40 hover:text-fg"
+                    >
                         <FolderPlus size={13} /> Collection
                     </button>
                 </div>
+
+                {/* Search + sort + layout toolbar */}
+                <div className="flex flex-wrap items-center gap-3">
+                    <div className="relative w-full max-w-[360px] flex-1">
+                        <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-mute" />
+                        <input
+                            ref={searchRef}
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === "Escape") { setQuery(""); e.currentTarget.blur(); } }}
+                            placeholder="Filter by title, developer, genre…"
+                            aria-label="Filter library"
+                            className="h-9 w-full rounded-[2px] border border-line-strong bg-raised/90 pl-9 pr-11 text-sm outline-none transition-[border-color] duration-150 placeholder:text-fg-mute focus:border-white/70"
+                        />
+                        {query ? (
+                            <button onClick={() => setQuery("")} aria-label="Clear filter" className="absolute right-2 top-1/2 grid h-5 w-5 -translate-y-1/2 place-items-center rounded-[2px] text-fg-mute hover:text-fg">
+                                <X size={14} />
+                            </button>
+                        ) : (
+                            <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2">
+                                <Kbd>/</Kbd>
+                            </span>
+                        )}
+                    </div>
+
+                    <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sort games" className="h-9 !py-0 text-[13px]">
+                        {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => <option key={k} value={k}>{SORT_LABELS[k]}</option>)}
+                    </select>
+
+                    <Segmented
+                        value={view}
+                        onChange={setView}
+                        size="sm"
+                        options={[
+                            { value: "grid", label: <LayoutGrid size={14} aria-label="Grid view" /> },
+                            { value: "list", label: <List size={14} aria-label="List view" /> },
+                        ]}
+                    />
+
+                    {view === "grid" && (
+                        <input
+                            type="range" min={130} max={260} step={2} value={size}
+                            onChange={(e) => setSize(Number(e.target.value))}
+                            aria-label="Card size"
+                            className="slider h-1 w-24 cursor-pointer appearance-none rounded-[1px] bg-white/15"
+                        />
+                    )}
+
+                    {canReorder && visible.length > 1 && (
+                        <span className="ml-auto hidden text-xs italic text-fg-mute xl:inline">
+                            Drag tiles to reorder
+                        </span>
+                    )}
+                </div>
             </header>
 
-            <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+            <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto pt-5">
                 {!loaded ? (
                     <SkeletonGrid />
                 ) : visible.length === 0 ? (
@@ -300,7 +329,7 @@ export default function LibraryPage() {
                         actions={<Button variant="secondary" onClick={() => { setQuery(""); setFilter("all"); }}>Clear filters</Button>}
                     />
                 ) : (
-                    <div className="relative" style={{ height: virt.getTotalSize() + 24, margin: `0 ${PAD_X}px` }}>
+                    <div className="relative" style={{ height: virt.getTotalSize() + 96, margin: `0 ${PAD_X}px` }}>
                         {virt.getVirtualItems().map((vr) => {
                             const items = visible.slice(vr.index * cols, vr.index * cols + cols);
                             return (
@@ -336,9 +365,6 @@ export default function LibraryPage() {
                     </div>
                 )}
             </div>
-            {canReorder && visible.length > 1 && (
-                <div className="shrink-0 border-t border-line px-8 py-2 text-xs text-fg-mute">Drag games to arrange them in your own order.</div>
-            )}
         </div>
     );
 }

@@ -20,12 +20,12 @@ export function ContextMenuRoot() {
             if (t?.closest("input, textarea, [contenteditable='true']")) return;
             e.preventDefault();
             open(e.clientX, e.clientY, [
-                { label: "Home", icon: <Home size={15} />, onClick: () => navigate("/") },
-                { label: "Library", icon: <Library size={15} />, onClick: () => navigate("/library") },
-                { label: "Downloads", icon: <HardDriveDownload size={15} />, onClick: () => navigate("/downloads") },
-                { label: "Settings", icon: <Settings size={15} />, onClick: () => navigate("/settings") },
+                { label: "Home", icon: <Home size={14} />, onClick: () => navigate("/") },
+                { label: "Library", icon: <Library size={14} />, onClick: () => navigate("/library") },
+                { label: "Downloads", icon: <HardDriveDownload size={14} />, onClick: () => navigate("/downloads") },
+                { label: "Settings", icon: <Settings size={14} />, onClick: () => navigate("/settings") },
                 { separator: true },
-                { label: "Reload", icon: <RefreshCw size={15} />, onClick: () => window.location.reload() },
+                { label: "Reload", icon: <RefreshCw size={14} />, onClick: () => window.location.reload() },
             ]);
         };
         document.addEventListener("contextmenu", onCtx);
@@ -93,11 +93,11 @@ function MenuPanel({ x, y, items, onClose }: { x: number; y: number; items: Menu
             ref={ref}
             role="menu"
             style={{ left: pos.left, top: pos.top }}
-            className="fixed z-[400] min-w-[210px] animate-pop-in overflow-hidden rounded-xl border border-line-strong bg-overlay p-1.5 shadow-pop"
+            className="hud-brackets fixed z-[400] min-w-[216px] animate-pop-in overflow-hidden rounded-[3px] border border-line-strong bg-overlay p-1.5 shadow-pop"
         >
             {items.map((item, i) =>
                 item.separator ? (
-                    <div key={i} className="mx-2 my-1.5 h-px bg-line" />
+                    <div key={i} className="mx-1.5 my-1.5 h-px bg-line" />
                 ) : (
                     <button
                         key={i}
@@ -106,14 +106,32 @@ function MenuPanel({ x, y, items, onClose }: { x: number; y: number; items: Menu
                         onMouseEnter={() => setIndex(i)}
                         onClick={() => { item.onClick?.(); onClose(); }}
                         className={cn(
-                            "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition-colors disabled:opacity-35",
-                            index === i && (item.danger ? "bg-danger/15" : "bg-white/[0.08]"),
-                            item.danger ? "text-danger" : "text-fg",
+                            "flex w-full items-center gap-2.5 rounded-[2px] px-2.5 py-2 text-left text-[13px] font-medium transition-colors duration-100 disabled:opacity-35",
+                            index === i
+                                ? item.danger
+                                    ? "bg-danger/20 text-danger"
+                                    : "bg-select-bg text-select-fg"
+                                : item.danger
+                                    ? "text-danger"
+                                    : "text-fg",
                         )}
                     >
-                        {item.icon && <span className={cn("grid w-4 place-items-center", item.danger ? "text-danger" : "text-fg-mute")}>{item.icon}</span>}
+                        {item.icon && (
+                            <span
+                                className={cn(
+                                    "grid w-4 place-items-center",
+                                    index === i && !item.danger ? "text-select-fg" : item.danger ? "text-danger" : "text-fg-mute",
+                                )}
+                            >
+                                {item.icon}
+                            </span>
+                        )}
                         <span className="flex-1 truncate">{item.label}</span>
-                        {item.shortcut && <span className="font-mono text-[11px] text-fg-mute">{item.shortcut}</span>}
+                        {item.shortcut && (
+                            <span className={cn("font-mono text-[11px]", index === i && !item.danger ? "text-select-fg/65" : "text-fg-mute")}>
+                                {item.shortcut}
+                            </span>
+                        )}
                     </button>
                 ),
             )}

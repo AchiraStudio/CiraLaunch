@@ -533,5 +533,14 @@ pub fn run_migrations(conn: &Connection) -> Result<(), rusqlite::Error> {
         log::info!("Migration 36: Backfilled install_dir from exe_path for all existing games.");
     }
 
+    // Restores a column whose ALTER was dropped in v0.1.3: databases created since then lack it,
+    // so every game insert failed. The result is ignored because older databases already have it.
+    if current_version < 37 {
+        let tx = conn.unchecked_transaction()?;
+        let _ = tx.execute("ALTER TABLE games ADD COLUMN is_favorite INTEGER DEFAULT 0", []);
+        tx.execute("INSERT INTO schema_migrations (version) VALUES (37)", [])?;
+        tx.commit()?;
+    }
+
     Ok(())
 }

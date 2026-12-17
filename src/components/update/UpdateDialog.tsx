@@ -25,7 +25,7 @@ export function UpdateDialog() {
             dismissable={!busy}
             size="md"
             icon={<ArrowUpCircle size={19} />}
-            title={phase === "uptodate" ? "You're up to date" : `ChiraLauncher ${version ?? ""}`}
+            title={phase === "uptodate" ? "You're up to date" : `CiraLaunch ${version ?? ""}`}
             subtitle={version ? `${currentVersion} → ${version}${date ? ` · ${formatDate(date)}` : ""}` : `Version ${currentVersion}`}
             footer={
                 phase === "available" || phase === "error" ? (
@@ -49,7 +49,7 @@ export function UpdateDialog() {
             {phase === "uptodate" && (
                 <div className="flex flex-col items-center gap-3 py-8 text-center">
                     <CheckCircle2 size={40} className="text-ok" />
-                    <p className="text-sm text-fg-soft">You're running the latest version of ChiraLauncher.</p>
+                    <p className="text-sm text-fg-soft">You're running the latest version of CiraLaunch.</p>
                 </div>
             )}
 
@@ -85,7 +85,7 @@ export function UpdateDialog() {
                         <span>{progress.total ? `${formatBytes(progress.downloaded)} of ${formatBytes(progress.total)}` : formatBytes(progress.downloaded)}</span>
                         <span>{phase === "downloading" && progress.speed > 0 ? `${formatBytes(progress.speed)}/s · ${formatEta(eta)} left` : ""}</span>
                     </div>
-                    <p className="text-xs text-fg-mute">ChiraLauncher will close and reopen automatically when the update is installed. Don't turn off your PC.</p>
+                    <p className="text-xs text-fg-mute">CiraLaunch will close and reopen automatically when the update is installed. Don't turn off your PC.</p>
                 </div>
             )}
         </Modal>

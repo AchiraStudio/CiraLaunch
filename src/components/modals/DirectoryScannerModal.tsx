@@ -110,7 +110,7 @@ export function DirectoryScannerModal() {
             {step === "pick" && (
                 <div className="flex flex-col items-center gap-5 py-10 text-center">
                     <div className="grid h-16 w-16 place-items-center rounded-2xl bg-accent/12 text-accent"><FolderSearch size={28} /></div>
-                    <div className="max-w-sm"><h3 className="text-lg font-semibold">Choose a games folder</h3><p className="mt-1.5 text-sm leading-relaxed text-fg-mute">ChiraLauncher searches inside it for game executables and detects titles, Steam App IDs and emulators.</p></div>
+                    <div className="max-w-sm"><h3 className="text-lg font-semibold">Choose a games folder</h3><p className="mt-1.5 text-sm leading-relaxed text-fg-mute">CiraLaunch searches inside it for game executables and detects titles, Steam App IDs and emulators.</p></div>
                     <Button variant="primary" size="lg" icon={<FolderOpen size={17} />} onClick={() => void scan()}>Choose folder</Button>
                 </div>
             )}

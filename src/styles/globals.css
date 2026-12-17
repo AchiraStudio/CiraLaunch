@@ -1,45 +1,51 @@
 /* Fonts are bundled (works offline) instead of being pulled from Google at startup. */
+@import "@fontsource/rajdhani/500.css";
+@import "@fontsource/rajdhani/600.css";
+@import "@fontsource/rajdhani/700.css";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/jetbrains-mono";
 @import "tailwindcss";
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   Design tokens
+   CiraLaunch Design Tokens — Tactical HUD Aesthetic
    `--color-accent` and `--color-accent-fg` are overwritten at runtime from the
-   user's accent setting (see lib/theme.ts). Because Tailwind v4 compiles
-   `bg-accent/20` to a color-mix() over the variable, opacity modifiers keep
-   working with any accent colour.
+   user's accent setting (see lib/theme.ts). Tailwind v4 compiles `bg-accent/20`
+   to color-mix() over the variable, so opacity modifiers adapt automatically.
    ──────────────────────────────────────────────────────────────────────────── */
 @theme {
+  --font-display: "Rajdhani", "Inter Variable", system-ui, sans-serif;
   --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
 
-  /* Surfaces: three calm steps of near-black with a cool tint */
-  --color-bg: #080a10;
-  --color-panel: #0e1119;
-  --color-raised: #141824;
-  --color-overlay: #181d2b;
+  /* Surfaces: atmospheric deep obsidian-slate HUD layers */
+  --color-bg: #070a10;
+  --color-panel: #0c111a;
+  --color-raised: #121926;
+  --color-overlay: #151e2d;
 
   /* Text */
-  --color-fg: #eef1f7;
-  --color-fg-soft: #a6afc2;
-  --color-fg-mute: #6c7589;
+  --color-fg: #f2f5fa;
+  --color-fg-soft: #a6b2c6;
+  --color-fg-mute: #6d7b91;
 
   /* Lines */
-  --color-line: rgb(255 255 255 / 0.07);
-  --color-line-strong: rgb(255 255 255 / 0.14);
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-line-strong: rgb(255 255 255 / 0.22);
+
+  /* High-contrast tactical selection (inverted alabaster slab) */
+  --color-select-bg: #f3f6fb;
+  --color-select-fg: #070a10;
 
   /* Accent (runtime-overridable) */
-  --color-accent: #3b82f6;
-  --color-accent-fg: #ffffff;
+  --color-accent: #22d3ee;
+  --color-accent-fg: #070a10;
 
   /* Status */
   --color-ok: #34d399;
   --color-warn: #fbbf24;
   --color-danger: #f87171;
 
-  /* Legacy aliases so windows that were not rewritten (overlay, tray, splash)
-     keep rendering exactly as before. */
+  /* Legacy aliases so secondary windows (overlay, tray, splash) keep working. */
   --color-background: var(--color-bg);
   --color-surface: var(--color-panel);
   --color-surface-elevated: var(--color-raised);
@@ -48,21 +54,27 @@
   --color-muted: var(--color-fg-mute);
   --color-success: var(--color-ok);
 
-  --radius-card: 14px;
-  --radius-ctl: 10px;
+  /* Razor-sharp tactical HUD geometry */
+  --radius-card: 3px;
+  --radius-ctl: 2px;
 
-  --shadow-pop: 0 18px 50px -12px rgb(0 0 0 / 0.65), 0 0 0 1px var(--color-line-strong);
-  --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --shadow-pop: 0 22px 54px -14px rgb(0 0 0 / 0.8), 0 0 0 1px var(--color-line-strong);
+  --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.05) inset, 0 10px 28px -14px rgb(0 0 0 / 0.72);
 
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-fade-in: fade-in 160ms var(--ease-out-expo) both;
-  --animate-pop-in: pop-in 200ms var(--ease-out-expo) both;
-  --animate-slide-up: slide-up 260ms var(--ease-out-expo) both;
+  /* Calibrated motion curves */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
+
+  --animate-fade-in: fade-in 160ms var(--ease-out) both;
+  --animate-pop-in: pop-in 180ms var(--ease-out) both;
+  --animate-slide-up: slide-up 240ms var(--ease-out) both;
 }
 
 @keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
 @keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(0.97) } to { opacity: 1; transform: none } }
-@keyframes slide-up { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+@keyframes slide-up { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
 @keyframes shimmer { to { background-position: -200% 0 } }
 @keyframes indeterminate {
   0% { transform: translateX(-100%) }
@@ -76,6 +88,7 @@
     @apply bg-bg text-fg overflow-hidden select-none antialiased;
     font-family: var(--font-sans);
     font-feature-settings: "cv11", "ss01", "tnum" 0;
+    caret-color: var(--color-accent);
     text-rendering: optimizeLegibility;
   }
 
@@ -87,60 +100,88 @@
   button { @apply cursor-pointer; }
   button:disabled { @apply cursor-not-allowed; }
 
-  /* Slim scrollbars (WebView2 / WebKit) */
-  ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-track { background: transparent; }
+  /* Slim tactical scrollbars (WebView2 / WebKit) */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: rgb(255 255 255 / 0.02); }
   ::-webkit-scrollbar-thumb {
-    background: rgb(255 255 255 / 0.1);
-    border-radius: 9999px;
-    border: 2px solid transparent;
-    background-clip: padding-box;
+    background: rgb(255 255 255 / 0.16);
+    border-radius: 1px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgb(255 255 255 / 0.22);
-    border: 2px solid transparent;
-    background-clip: padding-box;
+    background: rgb(255 255 255 / 0.34);
   }
 
-  ::selection { background: color-mix(in oklab, var(--color-accent) 35%, transparent); }
+  ::selection {
+    background: color-mix(in oklab, var(--color-accent) 32%, transparent);
+    color: var(--color-fg);
+  }
 
-  /* Keyboard focus only: no ring on mouse clicks */
+  /* Keyboard focus only: crisp tactical frame on keyboard nav */
   :focus { outline: none; }
   :focus-visible {
-    outline: 2px solid color-mix(in oklab, var(--color-accent) 70%, white 10%);
+    outline: 1.5px solid rgb(255 255 255 / 0.78);
     outline-offset: 2px;
-    border-radius: 6px;
+    border-radius: 2px;
   }
 
   select {
-    @apply rounded-[10px] border border-line-strong bg-raised px-3 py-2 pr-9 text-sm text-fg outline-none transition-colors hover:border-white/25 focus:border-accent/60 appearance-none cursor-pointer;
-    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%238b94a8' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+    @apply rounded-[2px] border border-line-strong bg-raised/90 px-3 py-2 pr-9 text-sm text-fg outline-none transition-colors hover:border-white/40 focus:border-white/60 appearance-none cursor-pointer;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%23a6b2c6' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
     background-position: right 0.6rem center;
     background-repeat: no-repeat;
     background-size: 1.1em;
   }
-  select option { background: #141824; color: var(--color-fg); }
+  select option { background: #121926; color: var(--color-fg); }
 
   input[type="range"] { accent-color: var(--color-accent); }
 }
 
 @layer utilities {
-  /* Standard card surface. No backdrop-filter: it is the single most expensive
-     paint effect in WebView2 and was used on nearly every panel before. */
+  .font-display { font-family: var(--font-display); }
+
+  /* Standard tactical HUD panel. No backdrop-filter on bulk cards to stay 120fps on WebView2. */
   .surface {
-    @apply rounded-card border border-line bg-panel;
+    @apply rounded-card border border-line bg-panel/90;
     box-shadow: var(--shadow-card);
   }
   .surface-raised {
-    @apply rounded-card border border-line-strong bg-raised;
+    @apply rounded-card border border-line-strong bg-raised/95;
+  }
+
+  /* Signature Halo-inspired crisp 8px white L-bracket corner reticles (zero extra DOM) */
+  .hud-brackets {
+    position: relative;
+  }
+  .hud-brackets::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    background:
+      linear-gradient(to right, rgb(255 255 255 / 0.72) 8px, transparent 8px) 0 0 / 100% 1.5px no-repeat,
+      linear-gradient(to left, rgb(255 255 255 / 0.72) 8px, transparent 8px) 100% 0 / 100% 1.5px no-repeat,
+      linear-gradient(to right, rgb(255 255 255 / 0.72) 8px, transparent 8px) 0 100% / 100% 1.5px no-repeat,
+      linear-gradient(to left, rgb(255 255 255 / 0.72) 8px, transparent 8px) 100% 100% / 100% 1.5px no-repeat,
+      linear-gradient(to bottom, rgb(255 255 255 / 0.72) 8px, transparent 8px) 0 0 / 1.5px 100% no-repeat,
+      linear-gradient(to bottom, rgb(255 255 255 / 0.72) 8px, transparent 8px) 100% 0 / 1.5px 100% no-repeat,
+      linear-gradient(to top, rgb(255 255 255 / 0.72) 8px, transparent 8px) 0 100% / 1.5px 100% no-repeat,
+      linear-gradient(to top, rgb(255 255 255 / 0.72) 8px, transparent 8px) 100% 100% / 1.5px 100% no-repeat;
   }
 
   /* Hairline-separated list rows */
-  .row-hover { @apply transition-colors hover:bg-white/[0.045]; }
+  .row-hover { @apply transition-colors hover:bg-white/[0.05]; }
 
-  /* Section caption: the one place uppercase + tracking is used */
+  /* Tactical HUD section label */
   .caption {
-    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-mute;
+    font-family: var(--font-display);
+    @apply text-[12px] font-semibold uppercase tracking-[0.14em] text-fg-mute;
+  }
+
+  /* Tactical heading */
+  .hud-title {
+    font-family: var(--font-display);
+    @apply font-semibold uppercase tracking-[0.08em] text-fg;
   }
 
   /* Skeleton shimmer */
@@ -159,15 +200,16 @@
   .slider::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 14px;
-    height: 14px;
-    border-radius: 9999px;
-    background: #fff;
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-accent) 40%, transparent), 0 1px 3px rgb(0 0 0 / 0.5);
-    transition: box-shadow 0.15s;
+    width: 12px;
+    height: 16px;
+    border-radius: 1px;
+    background: #f3f6fb;
+    border: 1px solid rgb(0 0 0 / 0.5);
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-accent) 45%, transparent), 0 1px 4px rgb(0 0 0 / 0.65);
+    transition: transform 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
   }
   .slider:hover::-webkit-slider-thumb {
-    box-shadow: 0 0 0 5px color-mix(in oklab, var(--color-accent) 40%, transparent), 0 1px 3px rgb(0 0 0 / 0.5);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-accent) 45%, transparent), 0 1px 4px rgb(0 0 0 / 0.65);
   }
 
   .no-scrollbar { scrollbar-width: none; }
@@ -175,7 +217,7 @@
 
   .text-balance { text-wrap: balance; }
 
-  /* Legacy helpers still referenced by windows that were not rewritten */
+  /* Legacy helpers still referenced by secondary windows */
   .glass-panel { @apply bg-panel/90 border border-line shadow-2xl; }
   .custom-scrollbar { }
 }
@@ -184,7 +226,6 @@
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
 }

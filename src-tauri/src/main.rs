@@ -43,12 +43,12 @@ fn main() {
 
         // Attempt to write to desktop or fallback to current dir
         if let Some(mut path) = dirs::desktop_dir() {
-            path.push("chiralauncher_crash.txt");
+            path.push("ciralaunch_crash.txt");
             let _ = fs::write(path, &crash_report);
         } else {
-            let _ = fs::write("chiralauncher_crash.txt", &crash_report);
+            let _ = fs::write("ciralaunch_crash.txt", &crash_report);
         }
     }));
 
-    chiralauncher_lib::run()
+    ciralaunch_lib::run()
 }

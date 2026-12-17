@@ -9,7 +9,7 @@ interface UiState {
     updateDialogOpen: boolean;
     gameToEdit: Game | null;
     isFirstLaunch: boolean;
-    sidebarCollapsed: boolean;
+    dockPinned: boolean;
 
     setAddGameOpen: (v: boolean) => void;
     setScannerOpen: (v: boolean) => void;
@@ -18,11 +18,11 @@ interface UiState {
     setUpdateDialogOpen: (v: boolean) => void;
     editGame: (game: Game | null) => void;
     setFirstLaunch: (v: boolean) => void;
-    toggleSidebar: () => void;
+    toggleDockPinned: () => void;
 }
 
-const readCollapsed = () => {
-    try { return localStorage.getItem("ui.sidebarCollapsed") === "1"; } catch { return false; }
+const readPinned = () => {
+    try { return localStorage.getItem("ui.dockPinned") === "1"; } catch { return false; }
 };
 
 export const useUiStore = create<UiState>((set, get) => ({
@@ -33,7 +33,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     updateDialogOpen: false,
     gameToEdit: null,
     isFirstLaunch: false,
-    sidebarCollapsed: readCollapsed(),
+    dockPinned: readPinned(),
 
     setAddGameOpen: (v) => set({ addGameOpen: v }),
     setScannerOpen: (v) => set({ scannerOpen: v }),
@@ -42,9 +42,9 @@ export const useUiStore = create<UiState>((set, get) => ({
     setUpdateDialogOpen: (v) => set({ updateDialogOpen: v }),
     editGame: (game) => set({ gameToEdit: game }),
     setFirstLaunch: (v) => set({ isFirstLaunch: v }),
-    toggleSidebar: () => {
-        const next = !get().sidebarCollapsed;
-        try { localStorage.setItem("ui.sidebarCollapsed", next ? "1" : "0"); } catch { /* storage unavailable */ }
-        set({ sidebarCollapsed: next });
+    toggleDockPinned: () => {
+        const next = !get().dockPinned;
+        try { localStorage.setItem("ui.dockPinned", next ? "1" : "0"); } catch { /* storage unavailable */ }
+        set({ dockPinned: next });
     },
 }));

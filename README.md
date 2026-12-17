@@ -1,6 +1,6 @@
-# ChiraLauncher
+# CiraLaunch
 
-A personal game launcher built with Tauri, Rust, and React. ChiraLauncher lets you organize and launch your entire game collection from one place, track your playtime, pop achievements in a live overlay, and pull rich metadata from Steam — all without requiring a Steam account or any DRM.
+A personal game launcher built with Tauri, Rust, and React. CiraLaunch lets you organize and launch your entire game collection from one place, track your playtime, pop achievements in a live overlay, and pull rich metadata from Steam — all without requiring a Steam account or any DRM.
 
 ---
 
@@ -8,7 +8,7 @@ A personal game launcher built with Tauri, Rust, and React. ChiraLauncher lets y
 
 - **Library management** — Add games manually, scan folders automatically, or import them from existing installations. Every game lives in a local SQLite database you fully control.
 - **Steam metadata sync** — Enter a Steam App ID and the launcher fetches the game's description, cover art, background image, logo, genres, system requirements, and user reviews directly from Steam's API. Everything is cached locally so it works offline after the first sync.
-- **Achievement tracking** — ChiraLauncher reads achievement data from `steam_settings/achievements.json` (the standard format used by most offline achievement emulators). It tracks unlock status, timestamps, and pulls global completion percentages from Steam's API to show rarity tiers.
+- **Achievement tracking** — CiraLaunch reads achievement data from `steam_settings/achievements.json` (the standard format used by most offline achievement emulators). It tracks unlock status, timestamps, and pulls global completion percentages from Steam's API to show rarity tiers.
 - **Live overlay** — When you launch a game, a transparent overlay window appears in the corner showing a "Now Playing" toast with the game's cover art. Unlocked achievements pop up in real time during your session.
 - **Playtime tracking** — The launcher monitors the game process and automatically accumulates playtime to the second. Works for both normal and administrator-elevated processes.
 - **Graceful process management** — Stopping a game sends a proper WM_CLOSE message to the window first (giving it a chance to save), then force-kills if it doesn't respond within 2 seconds.
@@ -16,7 +16,7 @@ A personal game launcher built with Tauri, Rust, and React. ChiraLauncher lets y
 - **Borderless fullscreen helper** — One-click button to strip a game's window chrome and stretch it to fill the screen, with the overlay staying on top.
 - **Command palette** — Press `Ctrl+K` anywhere to jump to a game, a page or an action.
 - **Collections** — Group games your own way and filter the library by collection.
-- **In-app updates** — ChiraLauncher checks GitHub Releases, shows the release notes and installs signed updates for you.
+- **In-app updates** — CiraLaunch checks GitHub Releases, shows the release notes and installs signed updates for you.
 - **Repack database** — Includes a searchable index of FitGirl repacks so you can quickly find where to grab a game.
 
 ---
@@ -65,7 +65,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full list. Highlights: a completely new
 
 ## Requirements
 
-Before building or running ChiraLauncher from source, you need the following installed:
+Before building or running CiraLaunch from source, you need the following installed:
 
 ### Core tools
 
@@ -94,10 +94,10 @@ Before building or running ChiraLauncher from source, you need the following ins
 
 ## Installation (pre-built release)
 
-1. Go to the [Releases](https://github.com/AchiraStudio/ChiraLauncher/releases) page.
+1. Go to the [Releases](https://github.com/AchiraStudio/CiraLaunch/releases) page.
 2. Download the latest `.msi` installer (Windows) or `.exe` setup file.
 3. Run the installer. Windows may show a SmartScreen warning because the app is unsigned — click "More info" → "Run anyway".
-4. Launch ChiraLauncher from the Start menu or desktop shortcut.
+4. Launch CiraLaunch from the Start menu or desktop shortcut.
 5. On first launch, the app will ask you to set up your profile name. That's it.
 
 ---
@@ -107,8 +107,8 @@ Before building or running ChiraLauncher from source, you need the following ins
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/AchiraStudio/ChiraLauncher.git
-cd ChiraLauncher
+git clone https://github.com/AchiraStudio/CiraLaunch.git
+cd CiraLaunch
 ```
 
 ### 2. Install frontend dependencies
@@ -144,7 +144,7 @@ The output on Windows will be an `.msi` and a standalone `.exe` in subdirectorie
 
 ## Releasing updates
 
-ChiraLauncher updates itself from **GitHub Releases**. Installers are verified with a minisign signature before they run, so only builds signed with *your* private key can ever be installed.
+CiraLaunch updates itself from **GitHub Releases**. Installers are verified with a minisign signature before they run, so only builds signed with *your* private key can ever be installed.
 
 **One-time setup**
 
@@ -152,7 +152,7 @@ ChiraLauncher updates itself from **GitHub Releases**. Installers are verified w
 npm run updater:keygen
 ```
 
-This writes a key pair, stores the **private** key outside the repo (`~/.tauri/chiralauncher-updater.key` — back it up, and never commit it) and puts the **public** key into `src-tauri/tauri.conf.json`. Commit that file.
+This writes a key pair, stores the **private** key outside the repo (`~/.tauri/ciralaunch-updater.key` — back it up, and never commit it) and puts the **public** key into `src-tauri/tauri.conf.json`. Commit that file.
 
 > Until a key exists, the app runs normally but Settings → Updates shows that signing isn't set up yet.
 
@@ -161,11 +161,11 @@ This writes a key pair, stores the **private** key outside the repo (`~/.tauri/c
 1. Bump `version` in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, and add a `## x.y.z` section to `CHANGELOG.md` (it becomes the in-app release notes).
 2. Expose the key to the build (PowerShell):
    ```
-   $env:TAURI_SIGNING_PRIVATE_KEY_PATH = "$HOME\.tauri\chiralauncher-updater.key"
+   $env:TAURI_SIGNING_PRIVATE_KEY_PATH = "$HOME\.tauri\ciralaunch-updater.key"
    $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "<your password>"
    ```
 3. `npm run build:setup` — produces `dist_release/Setup/<installer>.exe` and `latest.json`.
-4. Create a GitHub release tagged `vX.Y.Z` and upload **both** files. Running copies of ChiraLauncher pick it up from `releases/latest/download/latest.json`.
+4. Create a GitHub release tagged `vX.Y.Z` and upload **both** files. Running copies of CiraLaunch pick it up from `releases/latest/download/latest.json`.
 
 **Publishing with GitHub Actions (optional)**
 
@@ -174,12 +174,12 @@ Add the repository secrets `TAURI_SIGNING_PRIVATE_KEY` (the private key file's c
 ## Project structure
 
 ```
-ChiraLauncher/
+CiraLaunch/
 ├── src/                        # React + TypeScript frontend
 │   ├── App.tsx                 # Window router (main / tray / splash) and route table
 │   ├── pages/                  # Home, Library, GameDetail, Downloads, Settings, Profile, TrayMenu
 │   ├── components/
-│   │   ├── layout/             # AppShell, TitleBar, Sidebar, CommandPalette
+│   │   ├── layout/             # AppShell, TitleBar, FloatingDock, CommandPalette
 │   │   ├── ui/                 # Design-system primitives (Button, Modal, controls, ContextMenu...)
 │   │   ├── game/               # GameCard/GameRow, Cover, AchievementGrid
 │   │   ├── modals/             # Add/Edit game, folder scanner, add links, reset
@@ -239,7 +239,7 @@ There are three ways to add a game:
 
 ### Achievement tracking
 
-ChiraLauncher reads achievements from the file `steam_settings/achievements.json` inside the game's install directory. This is the standard format written by achievement emulators (such as Goldberg's Steam emulator).
+CiraLaunch reads achievements from the file `steam_settings/achievements.json` inside the game's install directory. This is the standard format written by achievement emulators (such as Goldberg's Steam emulator).
 
 The file format it supports:
 
@@ -276,22 +276,22 @@ For elevated (admin) games, the launcher spawns a persistence thread that keeps 
 
 ### Username patching
 
-If you've set a username in your ChiraLauncher profile, the launcher will scan the game's install directory for common configuration files (`.cfg`, `.ini`, `.json`) and patch any username fields before launching. This is useful for games that read the player name from a local config file.
+If you've set a username in your CiraLaunch profile, the launcher will scan the game's install directory for common configuration files (`.cfg`, `.ini`, `.json`) and patch any username fields before launching. This is useful for games that read the player name from a local config file.
 
 ---
 
 ## Configuration
 
-ChiraLauncher doesn't use config files. All settings are stored in the local SQLite database (`launcher.db`) and managed through the Settings page in the app.
+CiraLaunch doesn't use config files. All settings are stored in the local SQLite database (`launcher.db`) and managed through the Settings page in the app.
 
 The database is located at:
 ```
-%APPDATA%\com.achira.chira-launcher\launcher.db
+%APPDATA%\com.achira.cira-launch\launcher.db
 ```
 
 The image cache is at:
 ```
-%APPDATA%\com.achira.chira-launcher\image_cache\
+%APPDATA%\com.achira.cira-launch\image_cache\
 ```
 
 ---
@@ -319,7 +319,7 @@ The image cache is at:
 - **Windows only** — The process monitoring, overlay, elevated launch handling, and borderless fullscreen code all use Windows APIs. The Rust code compiles on other platforms but those features will no-op or return errors.
 - **No Steam login required** — All metadata is fetched from public Steam APIs. Some endpoints (like reviews) may rate-limit if you sync many games rapidly.
 - **Achievement watcher polling** — The watcher uses file system events (inotify/ReadDirectoryChangesW) where available, with a polling fallback. There may be a few seconds of delay between a game unlocking an achievement and the overlay notification appearing.
-- **No game installer** — ChiraLauncher is purely a launcher and library manager. It does not install or update games.
+- **No game installer** — CiraLaunch is purely a launcher and library manager. It does not install or update games.
 
 ---
 

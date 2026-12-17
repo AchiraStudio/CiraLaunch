@@ -22,6 +22,44 @@ use tauri::{Emitter, Manager};
 
 pub static APP_EXITING: AtomicBool = AtomicBool::new(false);
 
+fn parse_launch_uri(arg: &str) -> Option<String> {
+    arg.strip_prefix("ciralaunch://launch/")
+        .or_else(|| arg.strip_prefix("chiralauncher://launch/"))
+        .map(|id| id.trim_end_matches('/').to_string())
+}
+
+fn copy_dir_recursive(src: &std::path::Path, dst: &std::path::Path) {
+    if std::fs::create_dir_all(dst).is_err() {
+        return;
+    }
+    if let Ok(entries) = std::fs::read_dir(src) {
+        for entry in entries.flatten() {
+            let from = entry.path();
+            let to = dst.join(entry.file_name());
+            if from.is_dir() {
+                copy_dir_recursive(&from, &to);
+            } else if !to.exists() {
+                let _ = std::fs::copy(&from, &to);
+            }
+        }
+    }
+}
+
+/// Migrate existing ChiraLauncher user data to CiraLaunch on first launch after rename.
+fn migrate_legacy_app_data(app_dir: &std::path::Path) {
+    if app_dir.join("data.db").exists() {
+        return;
+    }
+    let Some(legacy_dir) = dirs::data_dir().map(|d| d.join("com.achira.chira-launcher")) else {
+        return;
+    };
+    if !legacy_dir.join("data.db").exists() {
+        return;
+    }
+    log::info!("Migrating legacy ChiraLauncher data from {:?} to {:?}", legacy_dir, app_dir);
+    copy_dir_recursive(&legacy_dir, app_dir);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let _ = dotenvy::dotenv();
@@ -30,7 +68,7 @@ pub fn run() {
     if let Some(id) = args.iter().skip_while(|a| *a != "--remove-game").nth(1) {
         println!("Remove game requested for ID: {}", id);
         let app_dir = dirs::data_dir()
-            .map(|d| d.join("com.achira.chira-launcher"))
+            .map(|d| d.join("com.achira.cira-launch"))
             .unwrap_or_else(|| std::path::PathBuf::from("."));
         let db_path = app_dir.join("data.db");
         if let Ok(conn) = rusqlite::Connection::open(&db_path) {
@@ -49,7 +87,7 @@ pub fn run() {
     #[cfg(windows)]
     {
         if let Ok(pd) = std::env::var("ProgramData") {
-            let udf = format!("{}\\ChiraLauncher\\WebView2", pd);
+            let udf = format!("{}\\CiraLaunch\\WebView2", pd);
             std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", udf);
         }
     }
@@ -59,10 +97,8 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             let mut game_to_launch = None;
             for arg in &args {
-                if arg.starts_with("chiralauncher://launch/") {
-                    if let Some(id) = arg.strip_prefix("chiralauncher://launch/") {
-                        game_to_launch = Some(id.trim_end_matches('/').to_string());
-                    }
+                if let Some(id) = parse_launch_uri(arg) {
+                    game_to_launch = Some(id);
                 }
             }
             if let Some(id) = args.iter().skip_while(|a| *a != "--launch-game").nth(1) {
@@ -101,7 +137,7 @@ pub fn run() {
                 use std::os::windows::ffi::OsStrExt;
                 use windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
 
-                let id: Vec<u16> = std::ffi::OsStr::new("com.achira.chira-launcher")
+                let id: Vec<u16> = std::ffi::OsStr::new("com.achira.cira-launch")
                     .encode_wide()
                     .chain(std::iter::once(0))
                     .collect();
@@ -111,6 +147,7 @@ pub fn run() {
             }
 
             let app_dir = app.path().app_data_dir()?;
+            migrate_legacy_app_data(&app_dir);
             let db_path = app_dir.join("data.db");
 
             db::initialize(app)?;
@@ -118,7 +155,7 @@ pub fn run() {
             #[cfg(desktop)]
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
-                app.deep_link().register("chiralauncher")?;
+                app.deep_link().register("ciralaunch")?;
             }
 
             let read_pool = db::create_read_pool(&db_path);
@@ -135,10 +172,8 @@ pub fn run() {
             
             let mut game_to_launch = None;
             for arg in &args {
-                if arg.starts_with("chiralauncher://launch/") {
-                    if let Some(id) = arg.strip_prefix("chiralauncher://launch/") {
-                        game_to_launch = Some(id.trim_end_matches('/').to_string());
-                    }
+                if let Some(id) = parse_launch_uri(arg) {
+                    game_to_launch = Some(id);
                 }
             }
             if let Some(id) = args.iter().skip_while(|a| *a != "--launch-game").nth(1) {
@@ -361,7 +396,7 @@ pub fn run() {
                     "achievement-overlay",
                     tauri::WebviewUrl::App("overlay.html".into()),
                 )
-                .title("ChiraLauncher Overlay")
+                .title("CiraLaunch Overlay")
                 .inner_size(width, height)
                 .position(x, y)
                 .transparent(true)
@@ -386,7 +421,7 @@ pub fn run() {
                     "tray",
                     tauri::WebviewUrl::App("index.html".into()),
                 )
-                .title("Chira Tray")
+                .title("CiraLaunch Tray")
                 .inner_size(320.0, 460.0)
                 .decorations(false)
                 .transparent(true)
@@ -468,6 +503,9 @@ pub fn run() {
             commands::metadata::fetch_steam_app_details,
             commands::metadata::fetch_steam_reviews,
             commands::metadata::fetch_global_achievement_percentages,
+            commands::metadata::search_metadata_providers,
+            commands::metadata::fetch_metadata_details,
+            commands::metadata::search_steamgriddb_artwork,
             commands::achievements::get_achievements,
             commands::achievements::sync_game_achievements,
             commands::achievements::check_local_achievements,
@@ -480,6 +518,7 @@ pub fn run() {
             commands::scanner::scan_single_game,
             settings::commands::get_app_settings,
             settings::commands::update_app_settings,
+            settings::commands::detect_vodka_config,
             commands::folder::load_folders,
             commands::folder::save_folders,
             tray::update_tray,
