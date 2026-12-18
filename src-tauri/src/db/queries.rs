@@ -251,17 +251,56 @@ pub fn get_game_exe_map(
             row.get::<_, String>(1)?,
         ))
     })?;
+    Ok(exe_map_from(iter.collect::<rusqlite::Result<Vec<_>>>()?))
+}
+
+/// Which running executable means which game is being played. Paths are lowercase.
+fn exe_map_from(games: Vec<(String, String)>) -> HashMap<String, String> {
     let mut map = HashMap::new();
-    for item in iter {
-        let (path, id) = item?;
-        // vodka-launcher.exe also opens its own settings window, so never auto-attach to it:
-        // playtime only counts when the game is started from the library.
-        if path.ends_with("vodka-launcher.exe") {
-            continue;
+    let mut vodka: HashMap<String, Vec<String>> = HashMap::new();
+    for (path, id) in games {
+        // vodka-launcher.exe is also Vodka's settings window, so it doesn't mean a game is running.
+        match path.strip_suffix("vodka-launcher.exe") {
+            Some(dir) => vodka.entry(format!("{dir}vodka.exe")).or_default().push(id),
+            None => {
+                map.insert(path, id);
+            }
         }
-        map.insert(path, id);
     }
-    Ok(map)
+    // vodka.exe runs the game, including one started from Vodka's own window. With several games
+    // on one Vodka install there is no telling which it is, so none is picked.
+    for (path, ids) in vodka {
+        if let [id] = ids.as_slice() {
+            map.entry(path).or_insert_with(|| id.clone());
+        }
+    }
+    map
+}
+
+#[cfg(test)]
+mod exe_map_tests {
+    use super::exe_map_from;
+
+    fn game(path: &str, id: &str) -> (String, String) {
+        (path.into(), id.into())
+    }
+
+    #[test]
+    fn a_vodka_game_is_found_by_the_process_that_runs_it() {
+        let map = exe_map_from(vec![game(r"d:\vodka\vodka-launcher.exe", "gta"), game(r"g:\mc\mc.exe", "mc")]);
+        assert_eq!(map.get(r"d:\vodka\vodka.exe").map(String::as_str), Some("gta"));
+        assert_eq!(map.get(r"g:\mc\mc.exe").map(String::as_str), Some("mc"));
+        assert!(!map.contains_key(r"d:\vodka\vodka-launcher.exe"));
+    }
+
+    #[test]
+    fn two_games_on_one_vodka_install_are_not_guessed() {
+        let map = exe_map_from(vec![
+            game(r"d:\vodka\vodka-launcher.exe", "a"),
+            game(r"d:\vodka\vodka-launcher.exe", "b"),
+        ]);
+        assert!(map.is_empty());
+    }
 }
 
 pub fn insert_game_conn(conn: &Connection, game: NewGame) -> rusqlite::Result<usize> {

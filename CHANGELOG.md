@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.5
+
+- Fixed: Vodka games started from Vodka's own window are now detected, so playtime, sessions and achievement pop-ups work. Shader preparation is not counted.
+- Fixed: for Vodka games started from CiraLaunch, Stop now closes the game, and an open Vodka window no longer keeps the session running.
+
 ## 0.2.4
 
 - Fixed: achievement pop-ups now show the icon for achievements stored on your PC.

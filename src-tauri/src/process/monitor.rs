@@ -34,7 +34,13 @@ pub fn start(
         loop {
             process_interval.tick().await;
 
-            sys.refresh_processes(sysinfo::ProcessesToUpdate::All);
+            sys.refresh_processes_specifics(
+                sysinfo::ProcessesToUpdate::All,
+                sysinfo::ProcessRefreshKind::new()
+                    .with_memory()
+                    .with_exe(sysinfo::UpdateKind::OnlyIfNotSet)
+                    .with_cmd(sysinfo::UpdateKind::OnlyIfNotSet),
+            );
 
             // FIX: Safely evaluate if 20 seconds have passed, or if this is the very first run
             let needs_db_refresh = last_db_refresh
@@ -178,7 +184,7 @@ pub fn start(
                     let tracked = running.lock().unwrap();
                     tracked.values().any(|identity| identity.pid == pid_u32)
                 };
-                if is_already_tracked {
+                if is_already_tracked || is_shader_preparation(process.cmd()) {
                     continue;
                 }
 
@@ -237,8 +243,19 @@ pub fn start(
 
                 if let Some(game_id) = matched_game_id {
                     let do_attach = {
-                        let tracked = running.lock().unwrap();
-                        !tracked.contains_key(&game_id)
+                        let mut tracked = running.lock().unwrap();
+                        match tracked.get_mut(&game_id) {
+                            Some(identity) => {
+                                // Follow the game once Vodka's launcher has started it, so Stop
+                                // closes the game and an open Vodka window stops counting.
+                                if is_vodka_handoff(&identity.exe_path, &resolved_exe_path) {
+                                    identity.pid = pid_u32;
+                                    identity.exe_path = resolved_exe_path.clone();
+                                }
+                                false
+                            }
+                            None => true,
+                        }
                     };
 
                     if do_attach {
@@ -290,6 +307,37 @@ pub fn start(
             }
         }
     });
+}
+
+/// `vodka.exe prepare-shaders` is the same program as the game, but nobody is playing.
+fn is_shader_preparation(cmd: &[std::ffi::OsString]) -> bool {
+    cmd.iter().any(|arg| arg == "prepare-shaders")
+}
+
+/// Whether `found` (lowercase) is the game that the tracked Vodka launcher started.
+fn is_vodka_handoff(tracked: &str, found: &str) -> bool {
+    tracked
+        .to_lowercase()
+        .strip_suffix("vodka-launcher.exe")
+        .is_some_and(|dir| found == format!("{dir}vodka.exe"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_shader_preparation, is_vodka_handoff};
+
+    #[test]
+    fn tracking_moves_from_the_launcher_to_the_game_it_started() {
+        assert!(is_vodka_handoff(r"D:\Vodka\vodka-launcher.exe", r"d:\vodka\vodka.exe"));
+        assert!(!is_vodka_handoff(r"D:\Vodka\vodka-launcher.exe", r"e:\other\vodka.exe"));
+        assert!(!is_vodka_handoff(r"D:\mc\mc.exe", r"d:\mc\mc.exe"));
+    }
+
+    #[test]
+    fn preparing_shaders_is_not_playing() {
+        assert!(is_shader_preparation(&["vodka.exe".into(), "prepare-shaders".into()]));
+        assert!(!is_shader_preparation(&["vodka.exe".into(), "run".into()]));
+    }
 }
 
 struct Session {
