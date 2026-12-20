@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.6
+
+- Fixed: CiraLaunch could close by itself, often while a game was running, when an add-on script hit an error. Playtime was lost when it did.
+- Playtime is now saved while you play, so a crash, power cut or forced shutdown loses 30 seconds at most.
+- Added a log file (logs\\ciralaunch.log in the app data folder) to help track down problems.
+
 ## 0.2.5
 
 - Fixed: Vodka games started from Vodka's own window are now detected, so playtime, sessions and achievement pop-ups work. Shader preparation is not counted.

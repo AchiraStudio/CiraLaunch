@@ -1,13 +1,14 @@
 use r2d2::Pool;
 use r2d2_sqlite::SqliteConnectionManager;
 use serde_json::json;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::Emitter;
 
 use crate::db::queries::get_game_exe_map;
+use crate::process::checkpoint;
 use crate::process::identity::{get_process_start_time, is_process_alive};
 use crate::state::{DbWrite, DbWriteSender, LaunchSource, ProcessIdentity};
 
@@ -25,6 +26,9 @@ pub fn start(
         // FIX: Replaced Instant subtraction with an Option to prevent underflow panics
         // on systems that have recently booted.
         let mut last_db_refresh: Option<Instant> = None;
+        let checkpoint_path = checkpoint_path(&app);
+        let mut saved_games: BTreeSet<String> = BTreeSet::new();
+        let mut saved_at = Instant::now();
         let mut last_overlay_refresh = Instant::now();
 
         let mut exe_map: HashMap<String, String> = HashMap::new();
@@ -305,6 +309,24 @@ pub fn start(
                     }
                 }
             }
+
+            // Note on disk what is being played, when it changes and every 30 seconds after.
+            if let Some(path) = &checkpoint_path {
+                if !crate::APP_EXITING.load(std::sync::atomic::Ordering::SeqCst) {
+                    let tracked = running.lock().unwrap();
+                    let games: BTreeSet<String> = tracked.keys().cloned().collect();
+                    if games != saved_games || saved_at.elapsed() >= Duration::from_secs(30) {
+                        let now = chrono::Utc::now().timestamp() as u64;
+                        match checkpoint::save(path, tracked.values(), now) {
+                            Ok(()) => {
+                                saved_games = games;
+                                saved_at = Instant::now();
+                            }
+                            Err(e) => log::warn!("[Monitor] Couldn't save the running session: {}", e),
+                        }
+                    }
+                }
+            }
         }
     });
 }
@@ -348,7 +370,10 @@ struct Session {
 
 impl Session {
     fn finish(identity: &ProcessIdentity) -> Self {
-        let ended_at = chrono::Utc::now();
+        Self::finish_at(identity, chrono::Utc::now())
+    }
+
+    fn finish_at(identity: &ProcessIdentity, ended_at: chrono::DateTime<chrono::Utc>) -> Self {
         let now = ended_at.timestamp() as u64;
         let seconds = if identity.start_time > 0 {
             now.saturating_sub(identity.start_time)
@@ -410,23 +435,41 @@ pub fn flush_running_sessions(app: &tauri::AppHandle) {
     if identities.is_empty() {
         return;
     }
-    // The read pool is read-only, and the queued writer may not run again before exit.
-    let conn = match app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())
-        .and_then(|dir| rusqlite::Connection::open(dir.join("data.db")).map_err(|e| e.to_string()))
-    {
+    let Ok(dir) = app.path().app_data_dir() else {
+        return;
+    };
+    let finished: Vec<(ProcessIdentity, Session)> = identities
+        .into_iter()
+        .map(|i| {
+            let session = Session::finish(&i);
+            (i, session)
+        })
+        .collect();
+    if write_sessions(&dir.join("data.db"), &state.read_pool, &finished) {
+        if let Some(path) = checkpoint_path(app) {
+            let _ = checkpoint::remove(&path);
+        }
+    }
+}
+
+/// Records sessions without the queued writer, for before it starts and as the app exits.
+fn write_sessions(
+    db_path: &std::path::Path,
+    read_pool: &Pool<SqliteConnectionManager>,
+    finished: &[(ProcessIdentity, Session)],
+) -> bool {
+    // The read pool is read-only.
+    let conn = match rusqlite::Connection::open(db_path) {
         Ok(conn) => conn,
         Err(e) => {
             log::error!("[Monitor] Couldn't open the database to save sessions: {}", e);
-            return;
+            return false;
         }
     };
     let _ = conn.busy_timeout(std::time::Duration::from_secs(5));
-    for identity in &identities {
-        let session = Session::finish(identity);
-        save_session_stats(identity, &session, &state.read_pool);
+    let mut saved = true;
+    for (identity, session) in finished {
+        save_session_stats(identity, session, read_pool);
         if let Err(e) = crate::db::queries::record_session_conn(
             &conn,
             &identity.game_id,
@@ -434,8 +477,64 @@ pub fn flush_running_sessions(app: &tauri::AppHandle) {
             &session.started_at.to_rfc3339(),
             &session.ended_at.to_rfc3339(),
         ) {
-            log::error!("[Monitor] Couldn't save the running session: {}", e);
+            log::error!("[Monitor] Couldn't save the session: {}", e);
+            saved = false;
         }
+    }
+    saved
+}
+
+fn checkpoint_path(app: &tauri::AppHandle) -> Option<PathBuf> {
+    use tauri::Manager;
+    app.path().app_data_dir().ok().map(|dir| dir.join("running.json"))
+}
+
+/// Records what was being played when CiraLaunch last stopped without saving it: a crash, a
+/// power cut or a forced shutdown. Runs before the monitor starts.
+pub fn recover_sessions(app: &tauri::AppHandle, read_pool: &Pool<SqliteConnectionManager>, db_path: &std::path::Path) {
+    let Some(path) = checkpoint_path(app) else {
+        return;
+    };
+    let saved = checkpoint::load(&path);
+    if saved.is_empty() {
+        return;
+    }
+    let mut sys = sysinfo::System::new();
+    sys.refresh_processes(sysinfo::ProcessesToUpdate::All);
+    let processes: Vec<(String, u64)> = sys
+        .processes()
+        .values()
+        .map(|p| (p.name().to_string_lossy().into_owned(), p.start_time()))
+        .collect();
+
+    let finished: Vec<(ProcessIdentity, Session)> = saved
+        .into_iter()
+        // A game still running is picked up again by the monitor, counted from when it started.
+        .filter(|c| !checkpoint::still_running(c, processes.iter().map(|(n, t)| (n.as_str(), *t))))
+        .filter_map(|c| {
+            let ended_at = chrono::DateTime::from_timestamp(c.last_seen as i64, 0)?;
+            let identity = ProcessIdentity {
+                pid: 0,
+                exe_path: c.exe_path,
+                install_dir: String::new(),
+                start_time: c.start_time,
+                game_id: c.game_id,
+                game_title: c.game_title,
+                launched_by: LaunchSource::AutoAttach,
+                elevated: false,
+                elevated_stop_flag: None,
+                achievement_watcher_stop_flag: None,
+            };
+            let session = Session::finish_at(&identity, ended_at);
+            (session.seconds > 0).then_some((identity, session))
+        })
+        .collect();
+
+    for (identity, session) in &finished {
+        log::warn!("[Monitor] Recovered {} seconds of {}", session.seconds, identity.game_title);
+    }
+    if finished.is_empty() || write_sessions(db_path, read_pool, &finished) {
+        let _ = checkpoint::remove(&path);
     }
 }
 

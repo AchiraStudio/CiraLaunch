@@ -15,6 +15,10 @@ fn main() {
             },
         };
 
+        if let Some(location) = info.location() {
+            log::error!("Panic at {}:{}: {}", location.file(), location.line(), msg);
+        }
+
         // This is a known, benign internal tao/winit bug that fires during Windows
         // window destruction on shutdown. It is harmless — the app exits cleanly
         // regardless. Suppress it so we don't alarm users with a crash file.

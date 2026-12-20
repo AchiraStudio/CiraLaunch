@@ -3,6 +3,7 @@ pub mod achievements;
 pub mod addons;
 pub mod commands;
 pub mod db;
+mod logging;
 pub mod metadata;
 pub mod os_integration;
 pub mod patcher;
@@ -150,6 +151,12 @@ pub fn run() {
 
             let app_dir = app.path().app_data_dir()?;
             migrate_legacy_app_data(&app_dir);
+            logging::init(&app_dir);
+            log::info!(
+                "CiraLaunch {} started {:?}",
+                env!("CARGO_PKG_VERSION"),
+                std::env::args().skip(1).collect::<Vec<_>>()
+            );
             let db_path = app_dir.join("data.db");
 
             db::initialize(app)?;
@@ -374,6 +381,8 @@ pub fn run() {
             }
 
             let _ = app_settings; // suppress unused warning
+
+            process::monitor::recover_sessions(app.handle(), &read_pool, &db_path);
 
             tauri::async_runtime::spawn(crate::db::writer::run_db_writer(db_path, db_rx));
 

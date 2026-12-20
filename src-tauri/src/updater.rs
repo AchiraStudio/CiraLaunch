@@ -151,6 +151,7 @@ pub async fn install_staged_update(app: AppHandle, mode: InstallMode) -> Result<
 /// Saves running sessions and exits. A downloaded update is installed on the way out,
 /// unless a game is running.
 pub fn quit(app: &AppHandle) {
+    log::info!("Quitting");
     let game_running = app
         .try_state::<crate::state::AppState>()
         .is_some_and(|s| s.running_games.lock().is_ok_and(|g| !g.is_empty()));

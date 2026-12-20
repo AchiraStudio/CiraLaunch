@@ -64,6 +64,8 @@ fn refresh(app: &AppHandle, game_id: &str, tracked: &mut Tracked) {
     if current == tracked.stamps {
         return;
     }
+    // Noted even if the script fails, so it is retried when a file next changes, not every tick.
+    tracked.stamps = current;
     let result = match run_script(&tracked.script, &tracked.game) {
         Ok(Some(r)) => r,
         Ok(None) => return,
@@ -72,7 +74,6 @@ fn refresh(app: &AppHandle, game_id: &str, tracked: &mut Tracked) {
             return;
         }
     };
-    tracked.stamps = current;
 
     for a in result.achievements.iter().filter(|a| a.earned && !tracked.unlocked.contains(&a.api_name)) {
         if result.notify {
